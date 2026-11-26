@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Playlist Board</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='4' width='8' height='24' fill='none' stroke='%23111' stroke-width='2.5'/%3E%3Crect x='13' y='8' width='7' height='20' rx='2' fill='%2322a84a'/%3E%3Crect x='23' y='8' width='7' height='20' rx='2' fill='%233f4bcc'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f3f3f1;--panel:#fff;--text:#1d1d1f;--muted:#6b6b70;--line:#dcdcd8;--card:#fff;--main:#111;--maybe:#9a9a9a;--sel:#2563eb;--warn:#d97706;--bad:#dc2626;--cw:270px}
+body.dark{--bg:#141518;--panel:#1d1f24;--text:#ececf0;--muted:#9a9aa3;--line:#33363d;--card:#262930;--main:#e8e8e8}
+body[data-view="small"]{--cw:310px}
+body[data-view="large"]{--cw:280px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--sel);border-color:var(--sel);color:#fff}
+input,select,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+a{color:var(--sel)}
+header#top{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.row1,.row2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px;margin-right:6px;white-space:nowrap}
+.tag{font-size:10px;font-weight:700;letter-spacing:.04em;background:var(--warn);color:#fff;border-radius:4px;padding:1px 5px;vertical-align:middle}
+.tag:empty{display:none}
+#q{width:230px}
+.chip{border-radius:999px;padding:3px 10px;font-size:13px}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chip b{font-weight:600;margin-left:3px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:4px 9px}
+.seg button.on{background:var(--text);color:var(--bg)}
+.tog{display:inline-flex;gap:4px;align-items:center;font-size:13px;cursor:pointer}
+.grow{flex:1}
+.muted{color:var(--muted)}
+.row2{font-size:13px}
+.row2>span{margin-right:6px}
+#bWaiting{border-color:transparent;background:none;color:var(--muted)}
+#bWaiting.has{color:var(--warn);font-weight:600}
+.warnbtn{background:var(--warn);color:#fff;border-color:var(--warn)}
+.icon{padding:4px 9px}
+#board{flex:1;display:flex;gap:14px;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding:14px;min-height:0}
+.col{flex:0 0 var(--cw);display:flex;flex-direction:column;min-height:0;max-height:100%}
+.colhead{display:flex;align-items:center;gap:6px;border:2px solid var(--c);border-radius:8px;padding:6px 8px;background:var(--panel);margin-bottom:8px;min-height:38px}
+.col.main .colhead{border-width:3px;border-color:var(--main);border-radius:3px}
+.ctitle{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.count{font-size:12px;color:var(--muted);white-space:nowrap}
+.kbd{font:600 11px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+.mini{padding:1px 7px;font-size:12px}
+.swatch{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;flex:0 0 auto}
+.swatch::-webkit-color-swatch-wrapper{padding:0}
+.swatch::-webkit-color-swatch{border:1px solid rgba(0,0,0,.25);border-radius:50%}
+.swatch::-moz-color-swatch{border:1px solid rgba(0,0,0,.25);border-radius:50%}
+.colbody{flex:1;overflow-y:auto;border-radius:18px;padding:8px;background:color-mix(in srgb,var(--c) 24%,transparent);display:flex;flex-direction:column;gap:6px;min-height:90px}
+.col.main .colbody{background:transparent;border:3px solid var(--main);border-radius:3px}
+.col.drop .colbody,.col.collapsed.drop .colhead{outline:3px dashed var(--c);outline-offset:-3px}
+.col.main.drop .colbody{outline-color:var(--sel)}
+.progress{position:relative;height:18px;border-radius:4px;background:var(--line);margin:-2px 0 8px;overflow:hidden;font-size:11px}
+.progress div{position:absolute;top:0;bottom:0;left:0;background:#22a84a}
+.progress span{position:relative;padding:0 6px;line-height:18px;font-weight:600}
+.col.collapsed{flex:0 0 46px}
+.colhead.vert{flex-direction:column;height:100%;border-radius:18px;padding:10px 4px;gap:8px;background:color-mix(in srgb,var(--c) 24%,var(--panel));justify-content:flex-start}
+.vt{writing-mode:vertical-rl;font-weight:700}
+.card{position:relative;display:flex;gap:8px;align-items:flex-start;background:var(--card);border-radius:8px;padding:6px 30px 6px 8px;box-shadow:0 1px 2px rgba(0,0,0,.14);cursor:grab;user-select:none;border:2px solid transparent;flex:0 0 auto}
+.card.sel{border-color:var(--sel)}
+.card.pending{box-shadow:inset 4px 0 0 var(--warn),0 1px 2px rgba(0,0,0,.14)}
+.card.dead{opacity:.6;filter:grayscale(1)}
+.cbody{min-width:0;flex:1}
+.title{font-weight:600;font-size:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:2px;min-width:0}
+.meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dots{display:inline-flex;gap:3px;flex:0 0 auto}
+.dots i{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.dupbtn{padding:0 5px;font-size:12px;line-height:16px;background:#fde68a;border-color:#f59e0b;color:#92400e;flex:0 0 auto}
+.deadlbl{font-size:11px;color:var(--bad);font-weight:600;margin-top:2px}
+.note{font-size:12px;margin-top:3px;padding:2px 6px;background:color-mix(in srgb,#facc15 28%,transparent);border-radius:4px;word-break:break-word}
+.play{position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:9px;text-decoration:none;color:#fff;background:#e0202a}
+.thumb{flex:0 0 96px;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{width:100%;height:100%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
+body[data-view="large"] .card{flex-direction:column;padding:6px}
+body[data-view="large"] .thumb{flex:none;width:100%}
+body[data-view="large"] .play{top:10px;right:10px;width:26px;height:26px;font-size:11px}
+.empty{color:var(--muted);text-align:center;padding:18px 8px;font-size:13px}
+#board.dimming .card{opacity:.2}
+#board.dimming .card.hl-self,#board.dimming .card.hl-copy,#board.dimming .card.hl-dup{opacity:1}
+.card.hl-copy{border-color:var(--sel)}
+.card.hl-dup{border-color:#f59e0b;border-style:dashed}
+.hlcount{font-size:11px;font-weight:700;border-radius:999px;padding:0 6px;background:var(--sel);color:#fff;white-space:nowrap}
+.hlcount.dup{background:#f59e0b}
+.hlcount:empty{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:50;padding:20px}
+.modal{background:var(--panel);border-radius:12px;width:min(540px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.modal.wide{width:min(840px,100%)}
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+.mhead h2{margin:0;font-size:17px}
+.x{border:0;background:none;font-size:16px}
+.mbody{padding:6px 18px 10px;overflow-y:auto}
+.mbody h3{font-size:14px;margin:14px 0 6px}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.hint{color:var(--muted);font-size:12.5px}
+.notice{background:color-mix(in srgb,var(--warn) 18%,transparent);padding:8px 10px;border-radius:6px}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.form{display:flex;flex-direction:column;gap:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
+.form label .hint{font-weight:400}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+textarea{width:100%;resize:vertical}
+.opgroup{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:6px 10px}
+.opgroup.danger{border-color:var(--bad)}
+.ghead{font-weight:700;display:flex;gap:6px;align-items:center;cursor:pointer}
+.oplist{max-height:220px;overflow-y:auto;margin-top:4px}
+.op{display:flex;gap:6px;align-items:flex-start;font-size:13px;padding:2px 0;cursor:pointer}
+.summary{margin-top:10px;font-size:13px}
+.checklist{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px}
+.checklist label{cursor:pointer}
+.dpair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dside{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.dthumb{aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:var(--line)}
+.dthumb img{width:100%;height:100%;object-fit:cover}
+.diff{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+.diff .btns{display:flex;gap:6px;flex-wrap:wrap}
+.picklist{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:320px;overflow:auto}
+.picklist button{text-align:left}
+.pbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.pbar div{height:100%;width:0;background:var(--sel);transition:width .2s}
+.hist{width:100%;border-collapse:collapse;font-size:13px}
+.hist td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.hist td:first-child{white-space:nowrap}
+.hist tr.bad td:last-child{color:var(--bad)}
+.histwrap{max-height:60vh;overflow:auto}
+.keys{border-collapse:collapse;font-size:13px}
+.keys td{padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.keys td:first-child{white-space:nowrap;font-family:ui-monospace,Consolas,monospace}
+.menu{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:4px;min-width:210px;display:flex;flex-direction:column;max-height:80vh;overflow:auto}
+.menu button{border:0;text-align:left;border-radius:5px;padding:6px 10px;background:none}
+.menu button:hover:not(:disabled){background:var(--bg)}
+.menu button.danger{color:var(--bad)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#toasts{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:70;align-items:center;pointer-events:none}
+.toast{background:#222;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:80vw}
+.toast.err{background:var(--bad)}
+#busy:not(:empty)::before{content:'';display:inline-block;width:10px;height:10px;border:2px solid var(--sel);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;margin-right:6px;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body data-view="compact">
+<header id="top">
+  <div class="row1">
+    <div class="brand">Playlist Board <span id="modeTag" class="tag"></span></div>
+    <input id="q" type="search" placeholder="Search songs   ( / )" autocomplete="off">
+    <button class="chip" data-f="dup" title="Show only songs flagged as possible duplicates">⚠ Possible duplicates <b id="cDup">0</b></button>
+    <button class="chip" data-f="dead" title="Show only dead videos">Dead <b id="cDead">0</b></button>
+    <button class="chip" data-f="multi" title="Show only songs that are in two or more playlists">In 2+ playlists <b id="cMulti">0</b></button>
+    <span class="grow"></span>
+    <div class="seg" id="viewSeg"><button data-view="compact">Compact</button><button data-view="small">Small</button><button data-view="large">Large</button></div>
+    <label class="tog" title="Coloured dots on cards for the other playlists a song is in"><input type="checkbox" id="tDots"> Dots</label>
+    <label class="tog" title="Hovering a card highlights its copies and possible duplicates"><input type="checkbox" id="tHover"> Hover</label>
+    <button id="bDark" class="icon" title="Dark mode">Dark</button>
+  </div>
+  <div class="row2">
+    <span id="acct"></span><span id="quota" class="muted"></span><span id="lastScan" class="muted"></span><span id="busy"></span>
+    <span class="grow"></span>
+    <button id="bUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+    <button id="bWaiting" title="Review changes waiting to go to YouTube"></button>
+    <button id="bDiffs" class="warnbtn" hidden></button>
+    <button id="bAddCol">+ Column</button>
+    <button id="bScan" title="Read your playlists from YouTube">⟳ Scan</button>
+    <button id="bSync" class="primary" title="Review and send changes to YouTube">⇅ Sync</button>
+    <button id="bMenu" class="icon" title="Menu">☰</button>
+  </div>
+</header>
+<main id="board"></main>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<div id="modal-root"></div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Playlist Board — proof of concept
+   Single file. Data lives in this browser's localStorage (per mode).
+   ===================================================================== */
+
+/* ---------- small utilities ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const plural=(n,w,p)=>`${n.toLocaleString()} ${n===1?w:(p||w+'s')}`;
+const debounce=(fn,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};};
+function fmtDur(s){ if(s==null||isNaN(s)) return ''; s=Math.round(s); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); }
+function isoDur(d){ const m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(d||''); if(!m) return null; return (+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0); }
+const PT_DAY=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
+const PT_TIME=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'});
+const ptDay=()=>PT_DAY.format(new Date());
+function nextReset(){ const now=new Date(); const p=PT_TIME.formatToParts(now); const g=t=>+((p.find(x=>x.type===t)||{}).value||0); const secs=(g('hour')%24)*3600+g('minute')*60+g('second'); return new Date(now.getTime()+(86400-secs)*1000); }
+const fmtClock=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const fmtDay=t=>new Date(t).toLocaleDateString([],{day:'numeric',month:'short'});
+const fmtStamp=t=>new Date(t).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+
+class QuotaError extends Error{}
+class AuthError extends Error{}
+class UncertainError extends Error{}
+class ApiError extends Error{ constructor(m,status,reason){ super(m); this.status=status; this.reason=reason; } }
+
+/* ---------- state ---------- */
+const MODE_KEY='pb.mode';
+const keyFor=m=>'pb.state.'+m;
+const PALETTE=['#22a84a','#e0202a','#3f4bcc','#e6a700','#8e44ad','#e67e22','#16a085','#d63384','#2c7be5','#6c757d'];
+const DEAD_TXT={deleted:'Deleted',private:'Private',blocked:'Blocked in your country',unavailable:'Unavailable'};
+
+function freshState(){
+  return {
+    v:1,
+    settings:{clientId:'',dumpId:'',sortId:'',country:'NZ',limit:10000},
+    ui:{view:'compact',dark:false,dots:true,hover:true,sorts:{},filters:{dup:false,dead:false,multi:false},maybeCollapsed:false},
+    videos:{},          // id -> {id,title,ch,dur,embeddable,dead:{reason,since}|null,added,note}
+    board:{cols:[],local:{},maybe:[],removed:[],dupDec:{},pasted:[]}, // everything undo covers
+    plIds:{},           // column id -> YouTube playlist id (set once created)
+    plNames:{},         // YouTube playlist id -> title
+    remote:{},          // YouTube playlist id -> [{v,i,t}] last known state on YouTube
+    scanned:{},         // YouTube playlist id -> time last read
+    everDump:{},        // video id -> true once seen in Dump
+    diffs:[],           // differences found by Scan, waiting for a decision
+    history:[],         // sync log
+    quota:{day:'',used:0},
+    lastScan:0,
+    needsScan:false,
+    channel:''
+  };
+}
+function migrate(o){
+  const f=freshState(); const s=Object.assign(f,o||{});
+  s.settings=Object.assign(freshState().settings,(o||{}).settings||{});
+  s.ui=Object.assign(freshState().ui,(o||{}).ui||{});
+  s.ui.filters=Object.assign({dup:false,dead:false,multi:false},((o||{}).ui||{}).filters||{});
+  s.ui.sorts=s.ui.sorts||{};
+  s.board=Object.assign(freshState().board,(o||{}).board||{});
+  return s;
+}
+function loadState(m){
+  if(!m) return freshState();
+  try{ const raw=localStorage.getItem(keyFor(m)); return raw?migrate(JSON.parse(raw)):freshState(); }
+  catch(e){ console.error(e); return freshState(); }
+}
+let MODE=localStorage.getItem(MODE_KEY);
+if(MODE!=='live'&&MODE!=='demo') MODE=null;
+let S=loadState(MODE);
+function save(){ if(!MODE) return; try{ localStorage.setItem(keyFor(MODE),JSON.stringify(S)); }catch(e){ toast('Could not save: '+e.message,'err'); } }
+function log(text,ok=true){ S.history.push({t:Date.now(),text,ok}); if(S.history.length>3000) S.history.splice(0,S.history.length-3000); }
+
+/* runtime-only state */
+let D={};                 // derived data, rebuilt by derive()
+let LISTS={};             // column key -> displayed list (after sort + filters)
+let SEL={col:null,ids:new Set(),anchor:null};
+let NEXT_MAIN=null;
+let QUERY='';
+let DRAG=null, HOVER_EL=null, MENU=null;
+let BUSY=false, SYNCING=false, SESSION_SCANNED=false;
+let videosVer=0;
+const UNDO=[];
+
+/* ---------- small lookups ---------- */
+const colById=id=>S.board.cols.find(c=>c.id===id);
+const colTitle=k=>k==='main'?'Main':k==='maybe'?'Maybe':(colById(k)?.title||'?');
+const plName=pl=>pl===S.settings.dumpId?'Dump':pl===S.settings.sortId?'Sort':(S.plNames[pl]||colById(pl)?.title||'playlist');
+const isDemoId=v=>/^dm/.test(v);
+const vTitle=v=>{ const x=S.videos[v]; return x?.title||(x?.dead?'Unknown title (video is gone)':'Title loads on next Scan'); };
+const ytUrl=v=>isDemoId(v)?'https://www.youtube.com/results?search_query='+encodeURIComponent(vTitle(v)+' '+(S.videos[v]?.ch||'')):'https://www.youtube.com/watch?v='+encodeURIComponent(v);
+const openYT=v=>window.open(ytUrl(v),'_blank','noopener');
+const pairKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+function whereIs(v){ const m=D.memb[v]||[]; if(m.length) return m.map(colTitle).join(', '); if(D.maybe.has(v)) return 'Maybe'; return 'Main'; }
+function nextColor(){ const used=new Set(S.board.cols.map(c=>c.color)); return PALETTE.find(c=>!used.has(c))||PALETTE[S.board.cols.length%PALETTE.length]; }
+
+/* =====================================================================
+   Duplicate detection (text based)
+   ===================================================================== */
+const NOISE=new Set(('official music video mv pv lyric lyrics audio hd hq 4k 1080p 720p 60fps full ver version tv size '+
+  'opening ending op ed ncop nced creditless clean topic vevo amv visualizer remastered remaster sub subs subbed eng english '+
+  'romaji kanji color coded ost theme the a an by feat ft with and x vs 歌詞 公式').split(' '));
+const CJK=/[぀-ヿ㐀-鿿가-힯]/;
+const tokCache=new Map();
+const words=s=>s.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+function tokensOf(id){
+  const v=S.videos[id]||{}; const sig=(v.title||'')+'\u0001'+(v.ch||'');
+  const c=tokCache.get(id); if(c&&c.sig===sig) return c.set;
+  const raw=words(v.title||''); const out=[];
+  for(let i=0;i<raw.length;i++){
+    const w=raw[i];
+    if(/^(op|ed|ncop|nced|ep)\d+$/.test(w)) continue;
+    if(/^(op|ed|opening|ending|ncop|nced|season|part|ep|episode|cour)$/.test(w)&&/^\d+$/.test(raw[i+1]||'')){ i++; continue; }
+    if(NOISE.has(w)) continue;
+    out.push(w);
+  }
+  const chw=new Set(words((v.ch||'').replace(/\s*-\s*topic\s*$/i,'')).filter(w=>!NOISE.has(w)&&!/^\d+$/.test(w)));
+  let core=out.filter(w=>!chw.has(w)); if(!core.length) core=out;
+  const set=new Set(core); tokCache.set(id,{sig,set}); return set;
+}
+const strongWord=w=>w.length>=4||(CJK.test(w)&&w.length>=2);
+function similar(a,b){
+  if(!a.size||!b.size) return false;
+  // numbers are significant: "Part 1" and "Part 2" are different songs
+  const na=[...a].filter(w=>/^\d+$/.test(w)), nb=[...b].filter(w=>/^\d+$/.test(w));
+  if(na.length&&nb.length&&(na.length!==nb.length||na.some(x=>!b.has(x)))) return false;
+  const [s,l]=a.size<=b.size?[a,b]:[b,a];
+  let inter=0; for(const w of s) if(l.has(w)) inter++;
+  if(inter===s.size){
+    const only=s.size===1?[...s][0]:null;
+    if(l.size===s.size) return s.size>=2||strongWord(only);
+    if(l.size-s.size>3) return false;
+    return s.size>=2||only.length>=6||(CJK.test(only)&&only.length>=3);
+  }
+  return s.size>=3&&inter/(a.size+b.size-inter)>=0.75;
+}
+let dupCache={sig:null,info:null};
+function dupInfo(ids){
+  const sig=ids.join(',')+'#'+videosVer+'#'+JSON.stringify(S.board.dupDec);
+  if(dupCache.sig===sig) return dupCache.info;
+  const unres=new Map(), linked=new Map();
+  const add=(m,a,b)=>{ if(!m.has(a)) m.set(a,new Set()); if(!m.has(b)) m.set(b,new Set()); m.get(a).add(b); m.get(b).add(a); };
+  const idx=new Map(), toks=new Map();
+  for(const id of ids){ const t=tokensOf(id); toks.set(id,t); for(const w of t){ if(!idx.has(w)) idx.set(w,[]); idx.get(w).push(id); } }
+  const seen=new Set();
+  for(const id of ids){
+    const t=toks.get(id); const cands=new Set();
+    for(const w of t){ const L=idx.get(w); if(L.length>200) continue; for(const o of L) if(o!==id) cands.add(o); }
+    for(const o of cands){
+      const k=pairKey(id,o); if(seen.has(k)) continue; seen.add(k);
+      if(S.board.dupDec[k]) continue;
+      if(similar(t,toks.get(o))) add(unres,id,o);
+    }
+  }
+  const idset=new Set(ids);
+  for(const [k,dec] of Object.entries(S.board.dupDec)){ if(dec!=='both') continue; const [a,b]=k.split('|'); if(idset.has(a)&&idset.has(b)) add(linked,a,b); }
+  const info={unres,linked}; dupCache={sig,info}; return info;
+}
+
+/* =====================================================================
+   Derived state: what's in Main, who's where, what's waiting to sync
+   ===================================================================== */
+function derive(){
+  const b=S.board, removed=new Set(b.removed), memb={};
+  for(const c of b.cols) for(const v of (b.local[c.id]||[])) (memb[v]||(memb[v]=[])).push(c.id);
+  const maybe=new Set(b.maybe), known=new Set(), order=[];
+  const k=v=>{ if(v&&!known.has(v)){ known.add(v); order.push(v); } };
+  const dumpId=S.settings.dumpId, sortId=S.settings.sortId;
+  (S.remote[dumpId]||[]).forEach(x=>k(x.v));
+  Object.keys(S.everDump).forEach(v=>k(v));
+  (S.remote[sortId]||[]).forEach(x=>k(x.v));
+  b.pasted.forEach(v=>k(v));
+  b.maybe.forEach(v=>k(v));
+  for(const c of b.cols) (b.local[c.id]||[]).forEach(v=>k(v));
+  const live=order.filter(v=>!removed.has(v));
+  const main=live.filter(v=>!memb[v]&&!maybe.has(v));
+  const rset={};
+  for(const c of b.cols){ const pl=S.plIds[c.id]; rset[c.id]=new Set(pl?(S.remote[pl]||[]).map(x=>x.v):[]); }
+  D={removed,memb,maybe,known,live,main,rset,dup:dupInfo(live),total:live.length,sorted:live.filter(v=>memb[v]).length};
+  D.ops=pendingOps();
+  return D;
+}
+
+/* Every change waiting for YouTube, worked out by comparing the board with
+   the last known YouTube state. Because it is recalculated from scratch,
+   a sync that stops halfway can simply continue later. */
+/* Deleted or private videos can't be added to a playlist on YouTube.
+   They stay on the board as a record of what the song was. */
+const cantAdd=v=>{ const d=S.videos[v]?.dead; return !!d&&d.reason!=='blocked'; };
+function pendingOps(){
+  const b=S.board, ops=[];
+  const removed=new Set(b.removed);
+  const dumpId=S.settings.dumpId, sortId=S.settings.sortId;
+  const sorted=new Set(); for(const c of b.cols) for(const v of (b.local[c.id]||[])) sorted.add(v);
+  for(const c of b.cols) if(!S.plIds[c.id]) ops.push({k:'create',col:c.id,cost:50,key:'c|'+c.id});
+  for(const c of b.cols){
+    const pl=S.plIds[c.id]; if(pl&&!S.scanned[pl]) continue;
+    const rem=new Set(pl?(S.remote[pl]||[]).map(x=>x.v):[]);
+    for(const v of (b.local[c.id]||[])) if(!rem.has(v)&&!cantAdd(v)) ops.push({k:'add',col:c.id,v,cost:50,key:'a|'+c.id+'|'+v});
+  }
+  if(dumpId&&S.scanned[dumpId]){
+    const rem=new Set((S.remote[dumpId]||[]).map(x=>x.v));
+    const want=new Set([...Object.keys(S.everDump),...sorted]);
+    for(const v of want) if(!removed.has(v)&&!rem.has(v)&&!cantAdd(v)) ops.push({k:'addDump',v,cost:50,key:'d|'+v});
+  }
+  for(const c of b.cols){
+    const pl=S.plIds[c.id]; if(!pl||!S.scanned[pl]) continue;
+    const loc=new Set(b.local[c.id]||[]), seen=new Set();
+    for(const it of (S.remote[pl]||[])){ const extra=seen.has(it.v); if(extra||!loc.has(it.v)) ops.push({k:'remove',col:c.id,v:it.v,item:it.i,extra,cost:50,key:'r|'+it.i}); seen.add(it.v); }
+  }
+  if(sortId&&S.scanned[sortId]){
+    const seen=new Set();
+    for(const it of (S.remote[sortId]||[])){ const extra=seen.has(it.v); if(extra||sorted.has(it.v)||removed.has(it.v)) ops.push({k:'removeSort',v:it.v,item:it.i,extra,cost:50,key:'s|'+it.i}); seen.add(it.v); }
+  }
+  if(dumpId&&S.scanned[dumpId]){
+    const seen=new Set();
+    for(const it of (S.remote[dumpId]||[])){ const extra=seen.has(it.v); if(extra||removed.has(it.v)) ops.push({k:'removeDump',v:it.v,item:it.i,extra,cost:50,key:'x|'+it.i}); seen.add(it.v); }
+  }
+  return ops;
+}
+
+/* =====================================================================
+   Board changes (all undoable)
+   ===================================================================== */
+function pushUndo(){ UNDO.push(JSON.stringify(S.board)); if(UNDO.length>300) UNDO.shift(); }
+function undo(){
+  if(SYNCING) return;
+  if(!UNDO.length) return toast('Nothing to undo');
+  S.board=JSON.parse(UNDO.pop()); save(); render(); toast('Undone');
+}
+function applyMove(ids,from,to,copy){
+  if(to===from||!ids.length) return false;
+  pushUndo();
+  const b=S.board;
+  const rmFrom=(key,v)=>{ if(key==='maybe') b.maybe=b.maybe.filter(x=>x!==v); else if(key!=='main'&&b.local[key]) b.local[key]=b.local[key].filter(x=>x!==v); };
+  for(const v of ids){
+    if(to==='main'){ rmFrom(from,v); }
+    else if(to==='maybe'){ if(!b.maybe.includes(v)) b.maybe.push(v); if(from!=='main') rmFrom(from,v); }
+    else{
+      const L=(b.local[to]||(b.local[to]=[])); if(!L.includes(v)) L.push(v);
+      b.maybe=b.maybe.filter(x=>x!==v);
+      if(!copy&&from!=='main'&&from!=='maybe') rmFrom(from,v);
+    }
+  }
+  save(); return true;
+}
+function forgetSong(v){
+  const b=S.board;
+  for(const c of b.cols) b.local[c.id]=(b.local[c.id]||[]).filter(x=>x!==v);
+  b.maybe=b.maybe.filter(x=>x!==v); b.pasted=b.pasted.filter(x=>x!==v);
+  if(!b.removed.includes(v)) b.removed.push(v);
+}
+function setCollapsed(key,val){ if(key==='maybe') S.ui.maybeCollapsed=val; else{ const c=colById(key); if(c) c.collapsed=val; } save(); render(); }
+function moveCol(i,d){ const a=S.board.cols, j=i+d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; save(); render(); }
+async function removeColumn(id){
+  const c=colById(id); if(!c) return;
+  const ok=await confirmModal('Remove column?',`<p>Stop showing <b>${esc(c.title)}</b> on the board?</p><p>${S.plIds[id]?'The playlist stays on YouTube, untouched. The tool just stops managing it.':'It hasn’t been created on YouTube yet, so it simply disappears.'}</p><p class="hint">Songs that were only in this column will show up in Main again.</p>`,'Remove column');
+  if(!ok) return;
+  pushUndo(); S.board.cols=S.board.cols.filter(x=>x.id!==id); delete S.board.local[id]; save(); render();
+}
+
+/* =====================================================================
+   YouTube access: real API and a fake one for demo mode
+   ===================================================================== */
+const SCOPE='https://www.googleapis.com/auth/youtube';
+let TOKEN=null, TOKEN_EXP=0, gisPromise=null;
+function restoreToken(){ try{ const t=JSON.parse(sessionStorage.getItem('pb.token')||'null'); if(t&&t.exp>Date.now()){ TOKEN=t.token; TOKEN_EXP=t.exp; } }catch{} }
+const signedIn=()=>MODE==='demo'||(!!TOKEN&&Date.now()<TOKEN_EXP);
+const API=()=>MODE==='demo'?DemoAPI:LiveAPI;
+
+function quotaInfo(){
+  if(MODE==='demo'){ const s=DemoAPI.st(); return {used:s.used,limit:s.limit,reset:'☰ → Next day'}; }
+  const today=ptDay(); if(S.quota.day!==today) S.quota={day:today,used:0};
+  return {used:S.quota.used,limit:S.settings.limit||10000,reset:fmtClock(nextReset())};
+}
+
+function loadGIS(){
+  if(window.google?.accounts?.oauth2) return Promise.resolve();
+  if(!gisPromise) gisPromise=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://accounts.google.com/gsi/client'; s.async=true; s.onload=()=>res(); s.onerror=()=>{ gisPromise=null; rej(new Error('Could not load Google sign-in. Check your internet connection.')); }; document.head.appendChild(s); });
+  return gisPromise;
+}
+async function signIn(){
+  if(location.protocol==='file:'){ alertModal('Open it from a web address','<p>Google sign-in doesn’t work when the page is opened as a file.</p><p>Open it from your <b>GitHub Pages link</b> (or through <b>start.bat</b> at home).</p>'); return false; }
+  if(!S.settings.clientId){ openSettings('Paste your Google Client ID first.'); return false; }
+  try{ await loadGIS(); }catch(e){ toast(e.message,'err'); return false; }
+  return new Promise(res=>{
+    const tc=google.accounts.oauth2.initTokenClient({client_id:S.settings.clientId.trim(),scope:SCOPE,
+      callback:async r=>{
+        if(r.error){ alertModal('Sign-in failed',`<p>Google said: <b>${esc(r.error)}</b>.</p><p>If it mentions <b>origin</b>, add <code>${esc(location.origin)}</code> to <b>Authorised JavaScript origins</b> on your Google client, wait a few minutes, and try again.</p>`); return res(false); }
+        TOKEN=r.access_token; TOKEN_EXP=Date.now()+((+r.expires_in||3600)-120)*1000;
+        sessionStorage.setItem('pb.token',JSON.stringify({token:TOKEN,exp:TOKEN_EXP}));
+        try{ S.channel=await LiveAPI.me(); save(); }catch(e){}
+        render(); toast('Signed in'); res(true);
+      },
+      error_callback:e=>{
+        const t=e&&e.type;
+        if(t==='popup_failed_to_open') alertModal('Sign-in popup blocked','<p>Your browser blocked Google’s sign-in window. Allow pop-ups for this site (icon at the right of the address bar), then click Sign in again.</p>');
+        else toast('Sign-in cancelled'+(t?` (${t})`:''),'err');
+        res(false); }});
+    tc.requestAccessToken({prompt:''});
+  });
+}
+
+const YT='https://www.googleapis.com/youtube/v3/';
+const LiveAPI={
+  async req(method,path,params,body,cost){
+    if(!TOKEN||Date.now()>TOKEN_EXP) throw new AuthError('Your Google sign-in has expired. Click “Sign in with Google”, then try again.');
+    quotaInfo(); S.quota.used+=cost;
+    let r;
+    try{ r=await fetch(YT+path+'?'+new URLSearchParams(params),{method,headers:Object.assign({Authorization:'Bearer '+TOKEN},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined}); }
+    catch(e){ throw new UncertainError('Could not reach YouTube ('+e.message+').'); }
+    if(r.status===204) return null;
+    let j=null; try{ j=await r.json(); }catch{}
+    if(!r.ok){
+      const reason=j?.error?.errors?.[0]?.reason||''; const msg=j?.error?.message||('HTTP '+r.status);
+      if(/quotaExceeded|dailyLimitExceeded/.test(reason)){ S.quota.used=Math.max(S.quota.used,S.settings.limit||10000); throw new QuotaError(msg); }
+      if(r.status===401){ TOKEN=null; sessionStorage.removeItem('pb.token'); throw new AuthError('Your Google sign-in has expired. Click “Sign in with Google”, then try again.'); }
+      if(r.status>=500||r.status===409||reason==='rateLimitExceeded') throw new UncertainError(msg);
+      throw new ApiError(msg,r.status,reason);
+    }
+    return j;
+  },
+  async me(){ const j=await this.req('GET','channels',{part:'snippet',mine:'true'},null,1); return j?.items?.[0]?.snippet?.title||''; },
+  async myPlaylists(){
+    const out=[]; let pageToken='';
+    do{ const p={part:'snippet,contentDetails',mine:'true',maxResults:'50'}; if(pageToken) p.pageToken=pageToken;
+      const j=await this.req('GET','playlists',p,null,1);
+      for(const x of j.items||[]) out.push({id:x.id,title:x.snippet.title,count:x.contentDetails?.itemCount??null});
+      pageToken=j.nextPageToken||''; }while(pageToken);
+    return out;
+  },
+  async listItems(pl){
+    const out=[]; let pageToken='';
+    do{ const p={part:'snippet,contentDetails,status',playlistId:pl,maxResults:'50'}; if(pageToken) p.pageToken=pageToken;
+      const j=await this.req('GET','playlistItems',p,null,1);
+      for(const it of j.items||[]){ const v=it.contentDetails?.videoId||it.snippet?.resourceId?.videoId; if(!v) continue;
+        out.push({v,i:it.id,t:it.snippet?.publishedAt||'',title:it.snippet?.title||'',ch:it.snippet?.videoOwnerChannelTitle||'',priv:it.status?.privacyStatus||''}); }
+      pageToken=j.nextPageToken||''; }while(pageToken);
+    return out;
+  },
+  async videos(ids){
+    const out={}; const cc=(S.settings.country||'').toUpperCase();
+    for(let k=0;k<ids.length;k+=50){
+      const j=await this.req('GET','videos',{part:'snippet,contentDetails,status',id:ids.slice(k,k+50).join(','),maxResults:'50'},null,1);
+      for(const x of j.items||[]){
+        const rr=x.contentDetails?.regionRestriction; let blocked=false;
+        if(cc&&rr){ if(rr.blocked&&rr.blocked.includes(cc)) blocked=true; if(rr.allowed&&!rr.allowed.includes(cc)) blocked=true; }
+        const up=x.status?.uploadStatus;
+        out[x.id]={title:x.snippet?.title||'',ch:x.snippet?.channelTitle||'',dur:isoDur(x.contentDetails?.duration),embeddable:x.status?.embeddable!==false,blocked,gone:up==='rejected'||up==='deleted'||up==='failed'};
+      }
+    }
+    return out;
+  },
+  async insertItem(pl,v){ const j=await this.req('POST','playlistItems',{part:'snippet'},{snippet:{playlistId:pl,resourceId:{kind:'youtube#video',videoId:v}}},50); return j.id; },
+  async deleteItem(i){ await this.req('DELETE','playlistItems',{id:i},null,50); },
+  async createPlaylist(title,privacy){ const j=await this.req('POST','playlists',{part:'snippet,status'},{snippet:{title},status:{privacyStatus:privacy||'private'}},50); return j.id; }
+};
+
+/* ---------- demo mode: a fake YouTube kept in localStorage ---------- */
+const DEMO_KEY='pb.demoYT';
+const NEW_TITLES=[['Paper Planes Over Tokyo','Skyline Club',212],['Static Bloom','Moth Club',198],['Comet Diary','Astra',244],['Night Bus Blues','The Kites',205],['Neon Tide','Pixel Hearts',231],['Koi Pond Echo','Hikari',187],['Rust & Roses','Forge',226],['Glow Stick Summer','Kaito Waves',201]];
+function demoSeed(){
+  const V={}; let n=0;
+  const mk=(title,ch,dur,dead)=>{ const id='dm'+String(++n).padStart(9,'0'); V[id]={title,ch,dur}; if(dead) V[id].dead=dead; return id; };
+  const S1=[
+    ['Crimson Lotus - Official Music Video','Aoi Hanabi',252],
+    ['Crimson Lotus (TV Size) | Demon Hunter Opening 1 Creditless','Studio Kaen Official',89],
+    ['紅い蓮','Aoi Hanabi - Topic',251],
+    ['Starfall Drive','NOVA - Topic',224],
+    ['Starfall Drive [OP] Sky Pirates Season 2','Sky Pirates Anime',91],
+    ['Paper Moon Parade','Kitsune Lab',201],
+    ['Neon Requiem (Official Audio)','Rei & The Static',238],
+    ['Hollow Bloom','Mitsuki',265],
+    ['Hollow Bloom - Ending 2 (NCED)','Garden of Ash Official',90],
+    ['Glass Horizon','Lumen',212],
+    ['Run Through the Rain','The Kites',187],
+    ['Gravity Choir','Orbitals',243],
+    ['Midnight Arcade','Pixel Hearts',198],
+    ['Iron Lung Anthem','Forge',231],
+    ['Iron Lung Anthem (Live)','Forge',262],
+    ['Summer Static','Kaito Waves',205],
+    ['Velvet Underpass','Moth Club',219],
+    ['Echoes of Tomorrow','Astra',274],
+    ['Lantern Festival','Hoshi Ensemble',233],
+    ['Breaking Orbit','Velocity',208],
+    ['Cold Coffee Morning','Lo-Fi Tanuki',146],
+    ['Rainy Window Beats','Lo-Fi Tanuki',162],
+    ['Kintsugi Heart','Yuna Mori',229],
+    ['Thunder Road Sprint','Redline',199],
+    ['Afterglow Avenue','Sunset Bureau',241],
+    ['Shiny Weapon','Blade Unit',214],
+    ['Moonlit Shrine','Kagura Sound',256],
+    ['Overdrive Heart','Pulse Engine',203],
+    ['Pale Blue Signal','Antenna',237],
+    ['Fox Fire Waltz','Kitsune Lab',189],
+    ['Sakura Drift (Lyrics)','Hikari',226],
+    ['Bassline Temple','Subsonic Monks',301],
+    ['Quiet Planet','Lumen',248],
+    ['Clockwork Sparrow','Tin Birds',211],
+    ['Desert Rose Circuit','Mirage FM',236],
+    ['Ghost Parade','Yokai Brass',195],
+    ['Polar Express Lane','Northbound',222],
+    ['Lost Signal','Static Youth',200,'deleted'],
+    ['Ocean Engine','Tidewalker',230,'private'],
+    ['Wildfire Run','Ember Kids',207,'blocked']
+  ].map(a=>mk(...a));
+  const sortSongs=[['Electric Koi','Carp Streamers',215],['Crimson Lotus (Full Ver.)','Aoi Hanabi',253],['Satellite Lullaby','Orbitals',240]].map(a=>mk(...a));
+  const heavy=mk('Heavy Iron','Forge',220);
+  const pl={PLdemoDump:{title:'Dump',items:[]},PLdemoSort:{title:'Sort',items:[]},PLdemoAnime:{title:'Anime',items:[]},PLdemoGym:{title:'Gym',items:[]},PLdemoChill:{title:'Chill',items:[]},PLdemoRoad:{title:'Road Trip',items:[]}};
+  let seq=1; const t0=Date.now()-400*86400e3;
+  const put=(p,v)=>{ seq++; pl[p].items.push({i:'it'+seq,v,t:new Date(t0+seq*86400e3).toISOString()}); };
+  S1.forEach(v=>put('PLdemoDump',v));
+  sortSongs.forEach(v=>put('PLdemoSort',v));
+  [1,4,5,29].forEach(i=>put('PLdemoAnime',S1[i]));
+  [13,19,23,27].forEach(i=>put('PLdemoGym',S1[i])); put('PLdemoGym',heavy);
+  [20,21,32].forEach(i=>put('PLdemoChill',S1[i]));
+  return {V,pl,seq:seq+100,used:0,limit:1500,newIdx:0};
+}
+const DemoAPI={
+  _s:null,
+  st(){ if(!this._s){ try{ this._s=JSON.parse(localStorage.getItem(DEMO_KEY)||'null'); }catch{} if(!this._s){ this._s=demoSeed(); this.save(); } } return this._s; },
+  save(){ localStorage.setItem(DEMO_KEY,JSON.stringify(this._s)); },
+  async charge(c){ await sleep(20); const s=this.st(); if(s.used+c>s.limit) throw new QuotaError('Demo: daily allowance used up.'); s.used+=c; this.save(); },
+  async me(){ await this.charge(1); return 'Demo channel'; },
+  async myPlaylists(){ await this.charge(1); const s=this.st(); return Object.entries(s.pl).map(([id,p])=>({id,title:p.title,count:p.items.length})); },
+  async listItems(pl){
+    const s=this.st(), p=s.pl[pl]; await this.charge(Math.max(1,Math.ceil((p?p.items.length:0)/50)));
+    if(!p) throw new ApiError('Playlist not found',404,'playlistNotFound');
+    return p.items.map(it=>{ const x=s.V[it.v]||{}; const gone=x.dead==='deleted', pr=x.dead==='private';
+      return {v:it.v,i:it.i,t:it.t,title:gone?'Deleted video':pr?'Private video':x.title,ch:gone||pr?'':x.ch,priv:pr?'private':'public'}; });
+  },
+  async videos(ids){
+    const s=this.st(), out={};
+    for(let k=0;k<ids.length;k+=50){
+      await this.charge(1);
+      for(const id of ids.slice(k,k+50)){
+        let x=s.V[id];
+        if(!x&&!isDemoId(id)&&/^[A-Za-z0-9_-]{11}$/.test(id)){ x=s.V[id]={title:'Pasted song '+id.slice(0,5),ch:'Some Channel',dur:150+(id.charCodeAt(1)%120)}; this.save(); }
+        if(!x||x.dead==='deleted'||x.dead==='private') continue;
+        out[id]={title:x.title,ch:x.ch,dur:x.dur,embeddable:true,blocked:x.dead==='blocked',gone:false};
+      }
+    }
+    return out;
+  },
+  async insertItem(pl,v){
+    await this.charge(50); const s=this.st(), p=s.pl[pl];
+    if(!p) throw new ApiError('Playlist not found',404,'playlistNotFound');
+    const x=s.V[v]; if(!x||x.dead==='deleted'||x.dead==='private') throw new ApiError('Video not found.',404,'videoNotFound');
+    const i='it'+(s.seq++); p.items.push({i,v,t:new Date().toISOString()}); this.save(); return i;
+  },
+  async deleteItem(i){
+    await this.charge(50); const s=this.st();
+    for(const p of Object.values(s.pl)){ const k=p.items.findIndex(x=>x.i===i); if(k>=0){ p.items.splice(k,1); this.save(); return; } }
+    throw new ApiError('Playlist item not found',404,'playlistItemNotFound');
+  },
+  async createPlaylist(title){ await this.charge(50); const s=this.st(); const id='PLdemo'+(s.seq++); s.pl[id]={title,items:[]}; this.save(); return id; }
+};
+function demoSimulate(){
+  const s=DemoAPI.st(), msgs=[];
+  const onBoard=S.board.cols.map(c=>S.plIds[c.id]).filter(id=>id&&s.pl[id]);
+  const plA=onBoard.find(id=>s.pl[id].items.length);
+  if(plA){ const it=s.pl[plA].items.shift(); msgs.push(`removed “${s.V[it.v].title}” from ${s.pl[plA].title}`); }
+  const plB=onBoard.find(id=>id!==plA);
+  if(plB){ const pool=s.pl.PLdemoDump.items.map(x=>x.v).filter(v=>!s.pl[plB].items.some(y=>y.v===v)&&!s.V[v].dead);
+    const v=pool[Math.floor(Math.random()*pool.length)];
+    if(v){ s.pl[plB].items.push({i:'it'+(s.seq++),v,t:new Date().toISOString()}); msgs.push(`added “${s.V[v].title}” to ${s.pl[plB].title}`); } }
+  for(let k=0;k<2;k++){ const t=NEW_TITLES[(s.newIdx++)%NEW_TITLES.length]; const id='dmN'+String(s.seq++).padStart(8,'0'); s.V[id]={title:t[0],ch:t[1],dur:t[2]}; s.pl.PLdemoSort.items.push({i:'it'+(s.seq++),v:id,t:new Date().toISOString()}); msgs.push(`added “${t[0]}” to Sort (as if from your phone)`); }
+  const alive=s.pl.PLdemoDump.items.map(x=>x.v).filter(v=>!s.V[v].dead);
+  const d=alive[Math.floor(Math.random()*alive.length)];
+  if(d){ s.V[d].dead='deleted'; msgs.push(`“${s.V[d].title}” was deleted by its uploader`); }
+  DemoAPI.save();
+  alertModal('Simulated changes on YouTube',`<p>On the fake YouTube:</p><ul>${msgs.map(m=>`<li>${esc(m)}</li>`).join('')}</ul><p>Press <b>Scan</b> to see how the tool handles them.</p>`);
+}
+function demoNextDay(){ const s=DemoAPI.st(); s.used=0; DemoAPI.save(); render(); toast('Demo: new day — allowance reset'); }
+async function demoReset(){
+  if(!(await confirmModal('Start the demo over?','<p>This resets the fake YouTube and the demo board.</p>','Start over'))) return;
+  localStorage.removeItem(DEMO_KEY); localStorage.removeItem(keyFor('demo')); DemoAPI._s=null;
+  S=loadState('demo'); UNDO.length=0; SESSION_SCANNED=false; SEL={col:null,ids:new Set(),anchor:null};
+  await startDemoSetup();
+}
+
+/* =====================================================================
+   Scan
+   ===================================================================== */
+function setDead(v,reason,now,newly){ if(!v.dead){ v.dead={reason,since:now}; newly.push(v.id); } else v.dead.reason=reason; }
+function applyDetails(ids,det,info,newly=[]){
+  const now=Date.now();
+  for(const id of ids){
+    const it=info[id]; let v=S.videos[id];
+    if(!v) v=S.videos[id]={id,title:'',ch:'',dur:null,added:it?.t||new Date().toISOString()};
+    v.id=id;
+    const d=det[id];
+    if(d&&!d.gone){
+      v.title=d.title||v.title; v.ch=d.ch||v.ch; v.dur=d.dur; v.embeddable=d.embeddable;
+      if(d.blocked) setDead(v,'blocked',now,newly); else if(v.dead) v.dead=null;
+    }else{
+      if(it&&!v.title&&it.title&&!/^(Deleted|Private) video$/.test(it.title)){ v.title=it.title; v.ch=it.ch||v.ch; }
+      const reason=(it&&(it.priv==='private'||it.title==='Private video'))?'private':'deleted';
+      setDead(v,reason,now,newly);
+    }
+  }
+  videosVer++;
+}
+async function readyCheck(){
+  if(!MODE){ welcome(); return false; }
+  if(MODE==='demo') return true;
+  if(location.protocol==='file:'){ await alertModal('Open it from a web address','<p>Google sign-in only works when the page is opened from a web address — your <b>GitHub Pages link</b>, or <b>start.bat</b> at home — not as a file.</p><p>Sorting, duplicates and backups still work here.</p>'); return false; }
+  if(!S.settings.clientId){ openSettings('Paste your Google Client ID to connect to YouTube.'); return false; }
+  if(!signedIn()){ toast('Sign in first (button at the top left)','err'); render(); return false; }
+  if(!S.settings.dumpId||!S.settings.sortId){ openSettings('Choose your Dump and Sort playlists.'); return false; }
+  return true;
+}
+function setBusy(t){ $('#busy').textContent=t||''; $('#bScan').disabled=$('#bSync').disabled=!!t||SYNCING; }
+function handleApiError(e,what){
+  if(e instanceof QuotaError) toast(`${what}: YouTube’s daily allowance is used up. Try again after ${quotaInfo().reset}.`,'err');
+  else toast(`${what} failed: ${e.message}`,'err');
+  console.error(e);
+}
+
+async function doScan(){
+  if(BUSY||SYNCING) return;
+  if(!(await readyCheck())) return;
+  BUSY=true; setBusy('Scanning…');
+  const dumpId=S.settings.dumpId, sortId=S.settings.sortId, before=quotaInfo().used;
+  try{
+    derive();
+    const pls=[...new Set([dumpId,sortId,...S.board.cols.map(c=>S.plIds[c.id]).filter(Boolean)])];
+    const fresh={}, info={}, missing=[];
+    for(const pl of pls){
+      setBusy(`Reading ${plName(pl)}…`);
+      try{ fresh[pl]=await API().listItems(pl); }
+      catch(e){ if(e instanceof ApiError&&e.status===404){ missing.push(pl); continue; } throw e; }
+      for(const it of fresh[pl]) if(!info[it.v]) info[it.v]=it;
+    }
+    const ids=[...new Set([...D.known,...Object.keys(info)])];
+    setBusy('Checking songs…');
+    const det=await API().videos(ids);
+    const newly=[]; applyDetails(ids,det,info,newly);
+
+    // differences: compare what YouTube has now with what it had last time
+    const diffs=[], sorted=new Set(Object.keys(D.memb)), pasted=new Set(S.board.pasted);
+    for(const c of S.board.cols){
+      const pl=S.plIds[c.id]; if(!pl||!fresh[pl]) continue;
+      const nw=new Set(fresh[pl].map(x=>x.v));
+      if(!S.scanned[pl]){ if(!(S.board.local[c.id]||[]).length) S.board.local[c.id]=[...nw]; continue; }
+      const old=new Set((S.remote[pl]||[]).map(x=>x.v)), loc=new Set(S.board.local[c.id]||[]);
+      for(const v of nw) if(!old.has(v)&&!loc.has(v)&&!D.removed.has(v)) diffs.push({type:'added',col:c.id,v});
+      for(const v of old) if(!nw.has(v)&&loc.has(v)) diffs.push({type:'removed',col:c.id,v});
+    }
+    if(fresh[dumpId]&&S.scanned[dumpId]){
+      const nw=new Set(fresh[dumpId].map(x=>x.v));
+      for(const x of S.remote[dumpId]||[]) if(!nw.has(x.v)&&!D.removed.has(x.v)) diffs.push({type:'dumpGone',v:x.v});
+    }
+    let newSort=0;
+    if(fresh[sortId]){
+      const old=new Set((S.remote[sortId]||[]).map(x=>x.v)), nw=new Set(fresh[sortId].map(x=>x.v));
+      for(const v of nw) if(!old.has(v)&&!D.known.has(v)) newSort++;
+      if(S.scanned[sortId]){
+        const dumpNow=new Set((fresh[dumpId]||S.remote[dumpId]||[]).map(x=>x.v));
+        for(const v of old) if(!nw.has(v)&&!D.removed.has(v)&&!sorted.has(v)&&!S.everDump[v]&&!dumpNow.has(v)&&!pasted.has(v)) diffs.push({type:'sortGone',v});
+      }
+    }
+    const now=Date.now();
+    for(const pl in fresh){ S.remote[pl]=fresh[pl].map(x=>({v:x.v,i:x.i,t:x.t})); S.scanned[pl]=now; }
+    for(const x of fresh[dumpId]||[]) S.everDump[x.v]=true;
+    const dk=d=>d.type+'|'+(d.col||'')+'|'+d.v, seenD=new Set();
+    S.diffs=[...S.diffs,...diffs].filter(d=>{ const k=dk(d); if(seenD.has(k)) return false; seenD.add(k); return true; });
+    S.lastScan=now; S.needsScan=false; SESSION_SCANNED=true;
+    save();
+    const used=quotaInfo().used-before;
+    BUSY=false; setBusy(null); render();
+    await showScanResult({newSort,newly,missing,used,diffCount:diffs.length});
+  }catch(e){ handleApiError(e,'Scan'); }
+  finally{ BUSY=false; setBusy(null); render(); }
+}
+function showScanResult(r){
+  derive(); const q=quotaInfo();
+  const li=[];
+  li.push(`<li><b>${r.newSort}</b> new ${r.newSort===1?'song':'songs'} from Sort${r.newSort?' — now in Main':''}.</li>`);
+  if(r.newly.length) li.push(`<li><b>${plural(r.newly.length,'song')}</b> stopped working:<ul>${r.newly.map(v=>`<li>${esc(vTitle(v))} <span class="bad">(${DEAD_TXT[S.videos[v]?.dead?.reason]||'Unavailable'})</span></li>`).join('')}</ul></li>`);
+  else li.push('<li>No newly dead videos.</li>');
+  if(r.missing.length) li.push(`<li class="bad">Couldn’t find ${r.missing.map(p=>'“'+esc(plName(p))+'”').join(', ')} on YouTube. It may have been deleted.</li>`);
+  li.push(`<li><b>${plural(D.ops.length,'change')}</b> waiting to sync. Allowance today: ${q.used.toLocaleString()} / ${q.limit.toLocaleString()} units (resets ${esc(q.reset)}).</li>`);
+  li.push(`<li class="muted">This scan used about ${r.used} units.</li>`);
+  const head=`<ul>${li.join('')}</ul>`;
+  return openDiffs(head);
+}
+
+/* ---------- differences found by Scan ---------- */
+function diffsHTML(){
+  if(!S.diffs.length) return '<p class="muted">No differences between YouTube and the board.</p>';
+  const T=v=>`“${esc(vTitle(v))}”`;
+  const rows=S.diffs.map((d,i)=>{
+    const cn=d.col?esc(colTitle(d.col)):'';
+    const b=(ch,l,cls='')=>`<button data-di="${i}" data-ch="${ch}" class="${cls}">${esc(l)}</button>`;
+    let text='',btns='';
+    if(d.type==='added'){ text=`${T(d.v)} was <b>added</b> to ${cn} on YouTube.`; btns=b('keep','Keep it in '+colTitle(d.col),'primary')+b('undo','Take it out again'); }
+    else if(d.type==='removed'){ text=`${T(d.v)} was <b>removed</b> from ${cn} on YouTube.`; btns=b('accept','OK, remove it here too','primary')+b('undo','Put it back'); }
+    else if(d.type==='dumpGone'){ text=`${T(d.v)} was <b>removed from Dump</b> on YouTube.`; btns=b('putback','Put it back in Dump','primary')+b('forget','Forget this song'); }
+    else if(d.type==='sortGone'){ text=`${T(d.v)} was removed from <b>Sort</b> on YouTube before you sorted it.`; btns=b('keep','Keep it in Main','primary')+b('forget','Forget it'); }
+    return `<div class="diff"><div>${text}</div><div class="btns">${btns}</div></div>`;
+  }).join('');
+  const playlistDiffs=S.diffs.filter(d=>d.type==='added'||d.type==='removed').length;
+  const bulk=playlistDiffs>=3?`<div class="row" style="margin-bottom:6px"><button data-bulk="accept">Accept all playlist changes from YouTube</button><button data-bulk="reject">Undo all playlist changes</button></div>`:'';
+  return `<h3>${plural(S.diffs.length,'difference')} to decide</h3><p class="hint">These were changed on YouTube outside the tool. Sync stays locked until each one is decided.</p>${bulk}${rows}`;
+}
+function resolveDiff(i,ch){
+  const d=S.diffs[i]; if(!d) return; const b=S.board;
+  if(d.type==='added'&&ch==='keep'){ pushUndo(); const L=b.local[d.col]||(b.local[d.col]=[]); if(!L.includes(d.v)) L.push(d.v); b.maybe=b.maybe.filter(x=>x!==d.v); }
+  if(d.type==='removed'&&ch==='accept'){ pushUndo(); b.local[d.col]=(b.local[d.col]||[]).filter(x=>x!==d.v); }
+  if((d.type==='dumpGone'||d.type==='sortGone')&&ch==='forget'){ pushUndo(); forgetSong(d.v); }
+  if(d.type==='sortGone'&&ch==='keep'){ pushUndo(); if(!b.pasted.includes(d.v)) b.pasted.push(d.v); }
+  S.diffs.splice(i,1); save();
+}
+function bulkResolve(kind){
+  for(let i=S.diffs.length-1;i>=0;i--){ const d=S.diffs[i]; if(d.type!=='added'&&d.type!=='removed') continue;
+    resolveDiff(i, kind==='accept'?(d.type==='added'?'keep':'accept'):'undo'); }
+}
+function openDiffs(head=''){
+  return modal({title:head?'Scan results':'Differences from YouTube',wide:true,body:`<div>${head}</div><div id="diffList"></div>`,
+    buttons:[{label:'Done',value:true,cls:'primary'}],
+    onOpen(el){
+      const draw=()=>{ el.querySelector('#diffList').innerHTML=diffsHTML(); };
+      draw();
+      el.querySelector('#diffList').addEventListener('click',e=>{
+        const b=e.target.closest('button[data-di]'); if(b){ resolveDiff(+b.dataset.di,b.dataset.ch); render(); draw(); return; }
+        const k=e.target.closest('button[data-bulk]'); if(k){ bulkResolve(k.dataset.bulk); render(); draw(); }
+      });
+    }});
+}
+
+/* =====================================================================
+   Sync
+   ===================================================================== */
+function describe(o){
+  const t=`“${vTitle(o.v)}”`;
+  switch(o.k){
+    case 'create': { const c=colById(o.col); return `Create playlist “${c?c.title:'?'}” (${c?.privacy||'private'})`; }
+    case 'add': return `Add ${t} to ${colTitle(o.col)}`;
+    case 'addDump': return `Add ${t} to Dump`;
+    case 'remove': return `Remove ${t} from ${colTitle(o.col)}${o.extra?' (extra copy)':''}`;
+    case 'removeSort': return `Remove ${t} from Sort${o.extra?' (extra copy)':''}`;
+    case 'removeDump': return `Remove ${t} from Dump${o.extra?' (extra copy — the song stays in Dump)':''}`;
+  }
+  return o.k;
+}
+async function openReview(){
+  if(SYNCING||BUSY) return;
+  if(!(await readyCheck())) return;
+  if(S.diffs.length){ toast('Decide the differences from Scan first'); return openDiffs(); }
+  if(S.needsScan||!SESSION_SCANNED){
+    const ok=await confirmModal('Scan first?',S.needsScan?'<p>The last sync was interrupted, so a fresh Scan is needed to make sure nothing gets added twice.</p>':'<p>Sync needs a Scan in this session first, so it knows exactly what is on YouTube right now.</p>','Scan now');
+    if(ok) await doScan(); return;
+  }
+  derive(); const ops=D.ops;
+  if(!ops.length) return toast('Nothing to sync — YouTube already matches the board.');
+  const groups=[['create','New playlists to create'],['add','Add to playlists'],['addDump','Add to Dump'],['remove','Remove from playlists'],['removeSort','Remove from Sort (already sorted)'],['removeDump','⚠ Remove from Dump — tick each one to confirm']];
+  const isDead=v=>cantAdd(v);
+  const body=`<p class="hint">Untick anything you don’t want sent. Unticked changes stay waiting for next time.</p>`+groups.map(([k,name])=>{
+    const list=ops.filter(o=>o.k===k); if(!list.length) return '';
+    const def=o=>k!=='removeDump'&&!((k==='add'||k==='addDump')&&isDead(o.v));
+    return `<div class="opgroup${k==='removeDump'?' danger':''}"><label class="ghead"><input type="checkbox" data-g="${k}" ${k!=='removeDump'?'checked':''}> ${esc(name)} <span class="muted">(${list.length})</span></label><div class="oplist">${list.map(o=>`<label class="op"><input type="checkbox" data-k="${esc(o.key)}" data-gk="${k}" ${def(o)?'checked':''}><span>${esc(describe(o))}${(k==='add'||k==='addDump')&&isDead(o.v)?' <span class="bad">(dead video — will fail)</span>':''}</span></label>`).join('')}</div></div>`;
+  }).join('')+`<div id="opSummary" class="summary"></div>`;
+  const keys=await modal({title:'Review changes before Sync',wide:true,body,
+    buttons:[{label:'Cancel',value:null},{label:'Sync ticked changes',cls:'primary',value:el=>{ const ks=$$('input[data-k]:checked',el).map(i=>i.dataset.k); if(!ks.length){ toast('Nothing ticked'); return undefined; } return ks; }}],
+    onOpen(el){
+      const upd=()=>{ const n=$$('input[data-k]:checked',el).length; const q=quotaInfo(); const left=Math.max(0,q.limit-q.used); const units=n*50;
+        el.querySelector('#opSummary').innerHTML=`<b>${plural(n,'change')}</b> ticked ≈ ${units.toLocaleString()} units. Allowance left today: ${left.toLocaleString()} units (about ${Math.floor(left/50)} changes).`+(units>left?` <b>Sync will stop when it runs out — press Sync again after ${esc(q.reset)} and it carries on.</b>`:''); };
+      el.addEventListener('change',e=>{ const g=e.target.dataset.g; if(g) $$(`input[data-gk="${g}"]`,el).forEach(i=>i.checked=e.target.checked); upd(); });
+      upd();
+    }});
+  if(!keys) return;
+  const set=new Set(keys);
+  await runSync(ops.filter(o=>set.has(o.key)));
+}
+function progressModal(total,onStop){
+  const el=document.createElement('div'); el.className='overlay';
+  el.innerHTML=`<div class="modal"><div class="mhead"><h2>Syncing…</h2></div><div class="mbody"><div class="pbar"><div></div></div><p class="ptext">Starting…</p><p class="hint">Keep this tab open. You can stop at any time — nothing is lost, the rest just stays waiting.</p></div><div class="mfoot"><button class="stop">Stop</button></div></div>`;
+  $('#modal-root').appendChild(el);
+  const stop=el.querySelector('.stop'); stop.onclick=()=>{ onStop(); stop.disabled=true; stop.textContent='Stopping…'; };
+  return { set(n,text){ el.querySelector('.pbar div').style.width=Math.round(n/total*100)+'%'; el.querySelector('.ptext').textContent=`${n+1} of ${total}: ${text}`; }, close(){ el.remove(); } };
+}
+async function runSync(ops){
+  const phase={create:0,add:1,addDump:2,remove:3,removeSort:4,removeDump:5};
+  ops=[...ops].sort((a,b)=>phase[a.k]-phase[b.k]);
+  SYNCING=true; setBusy('Syncing…');
+  let stop=false; const P=progressModal(ops.length,()=>{ stop=true; });
+  let done=0, failed=0, skipped=0, stopReason='', stopMsg='';
+  const dumpId=S.settings.dumpId, sortId=S.settings.sortId;
+  log(`Sync started: ${ops.length} changes`);
+  try{
+    for(let n=0;n<ops.length;n++){
+      if(stop){ stopReason='stopped'; break; }
+      const op=ops[n];
+      derive();
+      if(!D.ops.some(o=>o.key===op.key)){ skipped++; continue; }  // no longer needed
+      const q=quotaInfo(); if(q.used+op.cost>q.limit){ stopReason='quota'; break; }
+      P.set(n,describe(op));
+      try{
+        if(op.k==='create'){
+          const c=colById(op.col); if(!c||S.plIds[c.id]){ skipped++; continue; }
+          const id=await API().createPlaylist(c.title,c.privacy||'private');
+          S.plIds[c.id]=id; S.remote[id]=[]; S.scanned[id]=Date.now(); S.plNames[id]=c.title;
+          log(`Created playlist “${c.title}”`);
+        }else if(op.k==='add'||op.k==='addDump'){
+          const pl=op.k==='add'?S.plIds[op.col]:dumpId; if(!pl){ skipped++; continue; }
+          const i=await API().insertItem(pl,op.v);
+          (S.remote[pl]||(S.remote[pl]=[])).push({v:op.v,i,t:new Date().toISOString()});
+          if(op.k==='addDump') S.everDump[op.v]=true;
+          log(`Added “${vTitle(op.v)}” to ${op.k==='add'?colTitle(op.col):'Dump'}`);
+        }else{
+          const pl=op.k==='remove'?S.plIds[op.col]:op.k==='removeSort'?sortId:dumpId;
+          // never take a song out of Sort unless it is safely in Dump
+          if(op.k==='removeSort'&&!op.extra&&!D.removed.has(op.v)&&!(S.remote[dumpId]||[]).some(x=>x.v===op.v)){ skipped++; log(`Kept “${vTitle(op.v)}” in Sort because it isn’t in Dump yet`,false); continue; }
+          try{ await API().deleteItem(op.item); }catch(e){ if(!(e instanceof ApiError&&e.status===404)) throw e; }
+          S.remote[pl]=(S.remote[pl]||[]).filter(x=>x.i!==op.item);
+          log(`Removed “${vTitle(op.v)}” from ${op.k==='remove'?colTitle(op.col):op.k==='removeSort'?'Sort':'Dump'}${op.extra?' (extra copy)':''}`);
+        }
+        done++;
+      }catch(e){
+        if(e instanceof ApiError){ failed++; log(`Failed: ${describe(op)} — ${e.message}`,false); }
+        else throw e;
+      }
+      save(); await sleep(MODE==='demo'?30:150);
+    }
+  }catch(e){
+    if(e instanceof QuotaError) stopReason='quota';
+    else if(e instanceof AuthError){ stopReason='auth'; stopMsg=e.message; }
+    else{ stopReason='error'; stopMsg=e.message; S.needsScan=true; }
+    log(`Sync stopped: ${e.message}`,false);
+  }finally{
+    SYNCING=false; save(); P.close(); setBusy(null); derive(); render();
+  }
+  const q=quotaInfo(), left=D.ops.length;
+  log(`Sync finished: ${done} sent, ${failed} failed, ${left} still waiting`,!failed&&stopReason!=='error');
+  save(); render();
+  let msg=`<p><b>${plural(done,'change')}</b> sent to YouTube.${failed?` <span class="bad">${failed} failed</span> (see ☰ → Sync history).`:''}</p>`;
+  if(stopReason==='quota') msg+=`<p>YouTube’s daily allowance is used up. <b>${plural(left,'change')}</b> still waiting. Press <b>Sync</b> again after <b>${esc(q.reset)}</b> — it carries on from where it stopped, without repeating anything.</p>`;
+  else if(stopReason==='auth') msg+=`<p class="bad">${esc(stopMsg)}</p><p>${plural(left,'change')} still waiting.</p>`;
+  else if(stopReason==='error') msg+=`<p class="bad">Sync stopped: ${esc(stopMsg)}</p><p>Run <b>Scan</b> before syncing again, so nothing gets added twice.</p>`;
+  else if(stopReason==='stopped') msg+=`<p>Stopped. ${plural(left,'change')} still waiting.</p>`;
+  else msg+=left?`<p>${plural(left,'change')} still waiting (you unticked them or they failed).</p>`:'<p>YouTube now matches the board.</p>';
+  await alertModal('Sync finished',msg);
+}
+
+/* =====================================================================
+   Columns, paste, notes, duplicates (UI flows)
+   ===================================================================== */
+async function openAddColumn(){
+  if(!(await readyCheck())) return;
+  let pls=[];
+  setBusy('Loading your playlists…');
+  try{ pls=await API().myPlaylists(); pls.forEach(p=>S.plNames[p.id]=p.title); save(); }
+  catch(e){ handleApiError(e,'Loading playlists'); setBusy(null); return; }
+  setBusy(null);
+  const onBoard=new Set(S.board.cols.map(c=>S.plIds[c.id]).filter(Boolean));
+  const avail=pls.filter(p=>p.id!==S.settings.dumpId&&p.id!==S.settings.sortId&&!onBoard.has(p.id));
+  const body=`<h3>Use existing playlists</h3>${avail.length?`<div class="checklist">${avail.map(p=>`<label><input type="checkbox" value="${esc(p.id)}"> ${esc(p.title)} <span class="muted">${p.count!=null?plural(p.count,'song'):''}</span></label>`).join('')}</div>`:'<p class="muted">No other playlists on your account.</p>'}
+    <h3>Or create a new playlist</h3><div class="row"><input id="ncName" placeholder="Playlist name" style="flex:1"><select id="ncPriv"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+    <p class="hint">A new playlist is created on YouTube at the next Sync (50 units).</p>`;
+  const r=await modal({title:'Add columns',body,buttons:[{label:'Cancel',value:null},{label:'Add',cls:'primary',value:el=>({ids:$$('.checklist input:checked',el).map(i=>i.value),name:el.querySelector('#ncName').value.trim(),priv:el.querySelector('#ncPriv').value})}]});
+  if(!r) return;
+  if(r.name){ pushUndo(); const id='new-'+uid(); S.board.cols.push({id,title:r.name,color:nextColor(),collapsed:false,privacy:r.priv}); S.board.local[id]=[]; save(); render(); }
+  if(r.ids.length) await addExistingColumns(pls.filter(p=>r.ids.includes(p.id)));
+}
+async function addExistingColumns(pls){
+  if(!pls.length) return;
+  pushUndo();
+  for(const p of pls){ if(S.board.cols.some(c=>S.plIds[c.id]===p.id)) continue; S.board.cols.push({id:p.id,title:p.title,color:nextColor(),collapsed:false}); S.plIds[p.id]=p.id; S.plNames[p.id]=p.title; }
+  save(); render();
+  BUSY=true;
+  try{
+    const info={}, ids=new Set();
+    for(const p of pls){
+      setBusy(`Reading ${p.title}…`);
+      const items=await API().listItems(p.id);
+      S.remote[p.id]=items.map(x=>({v:x.v,i:x.i,t:x.t})); S.scanned[p.id]=Date.now();
+      S.board.local[p.id]=[...new Set(items.map(x=>x.v))];
+      for(const it of items){ if(!info[it.v]) info[it.v]=it; ids.add(it.v); }
+    }
+    if(ids.size){ setBusy('Checking songs…'); const need=[...ids]; const det=await API().videos(need); applyDetails(need,det,info,[]); }
+  }catch(e){ handleApiError(e,'Adding columns'); }
+  finally{ BUSY=false; setBusy(null); save(); render(); }
+}
+function parseIds(text){
+  const out=[]; const re=/(?:youtube\.com\/(?:watch\?(?:[^#\s]*?&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g; let m;
+  while((m=re.exec(text))) out.push(m[1]);
+  for(const w of text.split(/\s+/)) if(/^[A-Za-z0-9_-]{11}$/.test(w)) out.push(w);
+  return [...new Set(out)];
+}
+async function openPaste(){
+  const r=await modal({title:'Paste YouTube links',body:`<p class="hint">Paste one or more YouTube or YouTube Music links (or video IDs), one per line. They go into Main.</p><textarea id="pasteTa" rows="8" placeholder="https://www.youtube.com/watch?v=…"></textarea>`,
+    buttons:[{label:'Cancel',value:null},{label:'Add to Main',cls:'primary',value:el=>el.querySelector('#pasteTa').value}],onOpen:el=>el.querySelector('#pasteTa').focus()});
+  if(!r) return;
+  const ids=parseIds(r); if(!ids.length) return toast('No YouTube links found','err');
+  await addPasted(ids);
+}
+async function addPasted(ids){
+  derive();
+  const fresh=ids.filter(id=>!D.known.has(id)&&!D.removed.has(id)), dupe=ids.length-fresh.length;
+  if(fresh.length){
+    pushUndo();
+    for(const id of fresh){ if(!S.videos[id]) S.videos[id]={id,title:'',ch:'',dur:null,added:new Date().toISOString()}; S.board.pasted.push(id); }
+    videosVer++; save(); render();
+  }
+  toast(`${plural(fresh.length,'song')} added to Main${dupe?` · ${dupe} already in your library`:''}`);
+  if(fresh.length&&MODE&&signedIn()){
+    try{ setBusy('Looking up titles…'); const det=await API().videos(fresh); applyDetails(fresh,det,{},[]); }
+    catch(e){ toast('Couldn’t look up titles now — they load on next Scan.','err'); }
+    finally{ setBusy(null); save(); render(); }
+  }
+}
+async function editNote(v){
+  const x=S.videos[v]; if(!x) return;
+  const r=await modal({title:'Note',body:`<p class="muted">${esc(vTitle(v))}</p><textarea id="noteTa" rows="3" maxlength="300" placeholder="e.g. find full version">${esc(x.note||'')}</textarea>`,
+    buttons:[{label:'Cancel',value:null},{label:'Save',cls:'primary',value:el=>el.querySelector('#noteTa').value}],onOpen:el=>{ const t=el.querySelector('#noteTa'); t.focus(); t.select(); }});
+  if(r===null) return;
+  x.note=r.trim(); save(); render();
+}
+function thumbHTML(x){
+  if(!x||!x.id||isDemoId(x.id)){
+    let h=0; const s=(x&&(x.title||x.id))||'?'; for(const ch of s) h=(h*31+ch.codePointAt(0))%360;
+    const ini=(x?.title||'').replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase();
+    return `<div class="ph" style="background:hsl(${h} 45% 48%)">${esc(ini||'♪')}</div>`;
+  }
+  return `<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(x.id)}/mqdefault.jpg">`;
+}
+function dupModal(a,b,manual){
+  const side=v=>{ const x=Object.assign({id:v},S.videos[v]||{}); return `<div class="dside"><div class="dthumb">${thumbHTML(x)}</div><div class="title">${esc(vTitle(v))}</div><div class="muted">${esc(x.ch||'')}${x.dur!=null?' · '+fmtDur(x.dur):''}</div><div>In: <b>${esc(whereIs(v))}</b></div>${x.dead?`<div class="bad">${DEAD_TXT[x.dead.reason]||'Unavailable'}</div>`:''}<a href="${esc(ytUrl(v))}" target="_blank" rel="noopener">Open on YouTube ↗</a></div>`; };
+  return modal({title:manual?'Mark as duplicates':'Possible duplicate',wide:true,
+    body:`<p class="hint">${manual?'Choose what to keep.':'These look like versions of the same song.'} Your choice is remembered, so you won’t be asked about this pair again.</p><div class="dpair">${side(a)}${side(b)}</div><p class="hint">“Keep … only” moves the other version’s playlists onto the one you keep and takes it off the board. Its removal from Dump appears in the next Sync review, unticked, for you to confirm.</p>`,
+    buttons:[{label:'Keep left only',value:'a'},{label:'Keep right only',value:'b'},{label:'Keep both',value:'both',cls:manual?'':'primary'},...(manual?[]:[{label:'Not a duplicate',value:'notdup'}]),{label:'Cancel',value:null}]});
+}
+function applyDupDecision(a,b,r){
+  pushUndo(); const key=pairKey(a,b), bd=S.board;
+  if(r==='both'||r==='notdup') bd.dupDec[key]=r;
+  else{
+    const keep=r==='a'?a:b, drop=r==='a'?b:a;
+    bd.dupDec[key]='kept:'+keep;
+    for(const c of bd.cols){ const L=bd.local[c.id]||[]; if(L.includes(drop)){ bd.local[c.id]=L.filter(x=>x!==drop); if(!bd.local[c.id].includes(keep)) bd.local[c.id].push(keep); } }
+    if(bd.maybe.includes(drop)){ bd.maybe=bd.maybe.filter(x=>x!==drop); const inCol=bd.cols.some(c=>(bd.local[c.id]||[]).includes(keep)); if(!inCol&&!bd.maybe.includes(keep)) bd.maybe.push(keep); }
+    bd.pasted=bd.pasted.filter(x=>x!==drop);
+    if(!bd.removed.includes(drop)) bd.removed.push(drop);
+  }
+  save();
+}
+async function resolveDupFor(v){
+  derive();
+  const partners=[...(D.dup.unres.get(v)||[])];
+  for(const p of partners){
+    if(S.board.dupDec[pairKey(v,p)]||D.removed.has(p)||D.removed.has(v)) continue;
+    const r=await dupModal(v,p,false); if(!r) break;
+    applyDupDecision(v,p,r); derive(); render();
+  }
+}
+async function pickDuplicate(v){
+  derive();
+  const other=await modal({title:'Mark as duplicate',body:`<p>Pick the other version of <b>${esc(vTitle(v))}</b>.</p><input id="pkQ" placeholder="Search by title or channel" style="width:100%"><div id="pkList" class="picklist"></div>`,
+    buttons:[{label:'Cancel',value:null}],
+    onOpen(el,close){
+      const draw=()=>{ const q=el.querySelector('#pkQ').value.trim().toLowerCase();
+        const res=D.live.filter(x=>x!==v).filter(x=>{ const y=S.videos[x]||{}; return !q||((y.title||'')+' '+(y.ch||'')).toLowerCase().includes(q); }).slice(0,40);
+        el.querySelector('#pkList').innerHTML=res.map(x=>`<button data-v="${esc(x)}">${esc(vTitle(x))} <span class="muted">· ${esc(S.videos[x]?.ch||'')} · ${esc(whereIs(x))}</span></button>`).join('')||'<p class="muted">No matches</p>'; };
+      el.querySelector('#pkQ').addEventListener('input',draw);
+      el.querySelector('#pkList').addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(b) close(b.dataset.v); });
+      draw(); el.querySelector('#pkQ').focus();
+    }});
+  if(!other) return;
+  const r=await dupModal(v,other,true); if(!r) return;
+  delete S.board.dupDec[pairKey(v,other)];
+  applyDupDecision(v,other,r); render();
+}
+
+/* =====================================================================
+   Settings, backup, history, help, menus, mode switching
+   ===================================================================== */
+async function openSettings(note=''){
+  if(typeof note!=='string') note='';
+  if(MODE==='demo'){ return alertModal('Settings','<p>You’re in <b>demo mode</b>: everything runs against a fake YouTube with a small daily allowance of 1,500 units so you can see Sync stop and resume.</p><p>Use the ☰ menu to simulate changes, start a new demo day, or switch to your real YouTube.</p>'); }
+  const s=S.settings;
+  if(s.clientId) loadGIS().catch(()=>{});
+  const opt=id=>id?`<option value="${esc(id)}" selected>${esc(S.plNames[id]||id)}</option>`:'<option value="">— choose —</option>';
+  const authTxt=()=>signedIn()?`Signed in${S.channel?' as <b>'+esc(S.channel)+'</b>':''}`:'Not signed in';
+  const body=`${note?`<p class="notice">${esc(note)}</p>`:''}<div class="form">
+    <label>Google Client ID<input id="sClient" value="${esc(s.clientId)}" placeholder="…apps.googleusercontent.com" spellcheck="false"><span class="hint">From Google Cloud → Google Auth Platform → Clients. ${location.protocol==='file:'?'<b class="bad">Sign-in needs the page opened from a web address, not a file.</b>':`This page’s address <code>${esc(location.origin)}</code> must be listed under <b>Authorised JavaScript origins</b> on that client.`}</span></label>
+    <div class="row"><span id="sAuth">${authTxt()}</span><button id="sSignIn">${signedIn()?'Sign in again':'Sign in with Google'}</button><button id="sLoad">Load my playlists</button></div>
+    <label>Dump playlist — every song lives here<select id="sDump">${opt(s.dumpId)}</select></label>
+    <label>Sort playlist — new finds go here<select id="sSort">${opt(s.sortId)}</select></label>
+    <label>Your country code<input id="sCountry" value="${esc(s.country)}" maxlength="2" style="width:5em"><span class="hint">Used to spot songs that are blocked in your country.</span></label>
+    <label>Daily allowance (units)<input id="sLimit" type="number" min="100" step="100" value="${s.limit}" style="width:8em"><span class="hint">Google’s default is 10,000. Only change it if Google has given your project more.</span></label>
+  </div>`;
+  const res=await modal({title:'Settings',body,
+    buttons:[{label:'Cancel',value:null},{label:'Save',cls:'primary',value:el=>({clientId:el.querySelector('#sClient').value.trim(),dumpId:el.querySelector('#sDump').value,sortId:el.querySelector('#sSort').value,country:el.querySelector('#sCountry').value.trim().toUpperCase(),limit:Math.max(100,+el.querySelector('#sLimit').value||10000)})}],
+    onOpen(el){
+      const fill=pls=>{
+        for(const sel of ['#sDump','#sSort']){ const cur=el.querySelector(sel).value; el.querySelector(sel).innerHTML='<option value="">— choose —</option>'+pls.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.title)}${p.count!=null?` (${p.count})`:''}</option>`).join(''); }
+        const byName=n=>pls.find(p=>p.title.trim().toLowerCase()===n);
+        if(!el.querySelector('#sDump').value){ const d=byName('dump'); if(d) el.querySelector('#sDump').value=d.id; }
+        if(!el.querySelector('#sSort').value){ const d=byName('sort'); if(d) el.querySelector('#sSort').value=d.id; }
+      };
+      const load=async()=>{ try{ const pls=await LiveAPI.myPlaylists(); pls.forEach(p=>S.plNames[p.id]=p.title); fill(pls); save(); render(); }catch(e){ handleApiError(e,'Loading playlists'); } };
+      el.querySelector('#sClient').addEventListener('change',e=>{ S.settings.clientId=e.target.value.trim(); save(); if(S.settings.clientId) loadGIS().catch(()=>{}); });
+      el.querySelector('#sSignIn').onclick=async()=>{ S.settings.clientId=el.querySelector('#sClient').value.trim(); save(); const ok=await signIn(); if(ok){ el.querySelector('#sAuth').innerHTML=authTxt(); load(); } };
+      el.querySelector('#sLoad').onclick=()=>{ if(!signedIn()) return toast('Sign in first','err'); load(); };
+      if(signedIn()) load();
+    }});
+  if(!res) return;
+  if(res.dumpId&&res.dumpId===res.sortId){ toast('Dump and Sort must be different playlists','err'); return openSettings(); }
+  Object.assign(S.settings,res); save(); render();
+  if(res.clientId) loadGIS().catch(()=>{});
+  toast('Settings saved');
+}
+function exportBackup(){
+  const data={app:'playlist-board',v:1,mode:MODE,exported:new Date().toISOString(),state:S};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`playlist-board-${MODE||'board'}-backup-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  toast('Backup downloaded');
+}
+async function restoreBackup(file){
+  try{
+    const o=JSON.parse(await file.text());
+    if(o.app!=='playlist-board'||!o.state) throw new Error('This isn’t a Playlist Board backup file.');
+    const n=Object.keys(o.state.videos||{}).length;
+    const ok=await confirmModal('Restore backup?',`<p>Replace the current board with the backup from <b>${esc(fmtStamp(o.exported))}</b> (${plural(n,'song')})?</p>${o.mode&&o.mode!==MODE?`<p class="bad">This backup was made in ${o.mode==='demo'?'demo mode':'real YouTube mode'}, but you’re in ${MODE==='demo'?'demo mode':'real YouTube mode'}.</p>`:''}`,'Restore');
+    if(!ok) return;
+    S=migrate(o.state); UNDO.length=0; SESSION_SCANNED=false; videosVer++; dupCache={sig:null,info:null};
+    save(); render(); toast('Backup restored. Press Scan to refresh from YouTube.');
+  }catch(e){ toast('Restore failed: '+e.message,'err'); }
+}
+function openHistory(){
+  const rows=S.history.slice(-600).reverse().map(h=>`<tr class="${h.ok===false?'bad':''}"><td class="muted">${esc(fmtStamp(h.t))}</td><td>${esc(h.text)}</td></tr>`).join('');
+  modal({title:'Sync history',wide:true,body:rows?`<div class="histwrap"><table class="hist">${rows}</table></div>`:'<p class="muted">Nothing synced yet.</p>',buttons:[{label:'Close',value:null}]});
+}
+function openHelp(){
+  const k=[['Click','Select a song'],['Ctrl + click','Add to / remove from selection'],['Shift + click','Select a range in one column'],['Drag','Move to another column'],['Ctrl + drag','Add a copy to another playlist (original stays)'],
+    ['1 – 9','Move selected songs to that column'],['Shift + 1 – 9','Add a copy there (Ctrl + 1 – 9 also works where the browser allows it)'],['0','Send to Maybe'],['Space','Jump to the next song in Main'],
+    ['↑ ↓','Move the selection up / down'],['Delete','Take selected songs out of this playlist (back to Main if nowhere else)'],['N','Edit note'],['Enter / double-click','Open on YouTube'],['Ctrl + Z','Undo'],['/','Search'],['Esc','Clear selection / close']];
+  modal({title:'Keyboard and markers',wide:true,body:`<table class="keys">${k.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>
+    <h3>Card markers</h3><table class="keys"><tr><td><span class="dots"><i style="background:#22a84a"></i><i style="background:#e0202a"></i></span></td><td>Also in those playlists (column colours)</td></tr><tr><td><button class="dupbtn">⚠</button></td><td>Possible duplicate — click to decide</td></tr><tr><td><span style="display:inline-block;width:4px;height:14px;background:var(--warn)"></span></td><td>Not on YouTube yet — goes up on the next Sync</td></tr><tr><td><span class="bad">Deleted · found …</span></td><td>Video is gone; title kept from earlier scans</td></tr></table>
+    <h3>Hover</h3><p>Hovering a song dims everything else. Copies glow blue, possible duplicates glow orange (dashed). If one is scrolled out of view, the column header shows a count.</p>`,buttons:[{label:'Close',value:null}]});
+}
+function openMainMenu(btn){
+  const r=btn.getBoundingClientRect();
+  const items=[{label:'Settings…',act:()=>openSettings()},{label:'Sync history…',act:openHistory},{label:'Keyboard and markers…',act:openHelp},{sep:true},
+    {label:'Export backup…',act:exportBackup},{label:'Restore from backup…',act:()=>$('#restoreFile').click()},{sep:true}];
+  if(MODE==='demo') items.push({label:'Demo: simulate changes on YouTube',act:demoSimulate},{label:'Demo: next day (reset allowance)',act:demoNextDay},{label:'Demo: start over',act:demoReset},{sep:true},{label:'Switch to my real YouTube',act:()=>switchMode('live')});
+  else items.push({label:'Switch to demo mode',act:()=>switchMode('demo')});
+  openMenu(r.right-260,r.bottom+4,items);
+}
+async function switchMode(m){
+  if(SYNCING) return;
+  save(); MODE=m; localStorage.setItem(MODE_KEY,m);
+  S=loadState(m); UNDO.length=0; SESSION_SCANNED=false; SEL={col:null,ids:new Set(),anchor:null}; dupCache={sig:null,info:null}; videosVer++;
+  render();
+  if(m==='demo'&&!S.settings.dumpId) await startDemoSetup();
+  if(m==='live'){ if(S.settings.clientId) loadGIS().catch(()=>{}); else openSettings('Paste your Google Client ID to connect to YouTube. (See the setup steps in README.md.)'); }
+}
+async function startDemoSetup(){
+  S.settings.dumpId='PLdemoDump'; S.settings.sortId='PLdemoSort'; S.plNames.PLdemoDump='Dump'; S.plNames.PLdemoSort='Sort'; save(); render();
+  const pls=await DemoAPI.myPlaylists();
+  await addExistingColumns(pls.filter(p=>['PLdemoAnime','PLdemoGym','PLdemoChill'].includes(p.id)));
+  UNDO.length=0;
+  await doScan();
+}
+async function welcome(){
+  const r=await modal({title:'Welcome to Playlist Board',noClose:true,body:`<p>Sort your YouTube music into playlists on a board, then sync the result back to YouTube.</p>
+    <ul><li><b>Demo mode</b> uses a fake YouTube with sample songs, so you can try everything (including Sync running out of allowance) with no setup.</li>
+    <li><b>My YouTube</b> needs the Google Client ID from the setup steps in README.md, and the page opened from a web address (your GitHub Pages link, or start.bat).</li></ul><p class="hint">You can switch any time from the ☰ menu. Each mode keeps its own board.</p>`,
+    buttons:[{label:'Try demo mode',value:'demo'},{label:'Use my YouTube',value:'live',cls:'primary'}]});
+  if(r==='demo'||r==='live') switchMode(r);
+}
+
+/* ---------- modal / menu / toast helpers ---------- */
+function modal({title,body,buttons=[{label:'Close',value:null}],wide=false,onOpen,noClose=false}){
+  return new Promise(res=>{
+    const el=document.createElement('div'); el.className='overlay';
+    el.innerHTML=`<div class="modal${wide?' wide':''}" role="dialog" aria-label="${esc(title)}"><div class="mhead"><h2>${esc(title)}</h2>${noClose?'':'<button class="x" data-close title="Close">✕</button>'}</div><div class="mbody">${body}</div><div class="mfoot">${buttons.map((b,i)=>`<button data-i="${i}" class="${b.cls||''}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    $('#modal-root').appendChild(el);
+    let done=false;
+    const close=val=>{ if(done) return; done=true; el.remove(); res(val); };
+    el._close=noClose?null:()=>close(null);
+    el.addEventListener('click',e=>{
+      if(e.target.closest('[data-close]')) return close(null);
+      const bi=e.target.closest('.mfoot [data-i]'); if(!bi) return;
+      const b=buttons[+bi.dataset.i]; const v=typeof b.value==='function'?b.value(el):b.value;
+      if(v===undefined) return; close(v);
+    });
+    if(onOpen) onOpen(el,close);
+    const f=el.querySelector('.mfoot .primary'); if(f&&!el.querySelector('input,textarea,select')) f.focus();
+  });
+}
+const modalOpen=()=>$('#modal-root').children.length>0;
+function closeTopModal(){ const kids=$('#modal-root').children; const top=kids[kids.length-1]; if(top&&top._close) top._close(); }
+const confirmModal=(title,html,ok='OK')=>modal({title,body:html,buttons:[{label:'Cancel',value:false},{label:ok,value:true,cls:'primary'}]}).then(v=>!!v);
+const alertModal=(title,html)=>modal({title,body:html,buttons:[{label:'OK',value:true,cls:'primary'}]});
+function toast(msg,type='',ms=2600){ const box=$('#toasts'); while(box.children.length>=2) box.firstChild.remove(); const t=document.createElement('div'); t.className='toast '+type; t.textContent=msg; box.appendChild(t); setTimeout(()=>t.remove(),type==='err'?5500:ms); }
+function openMenu(x,y,items){
+  closeMenu();
+  const m=document.createElement('div'); m.className='menu';
+  m.innerHTML=items.map((it,i)=>it.sep?'<hr>':`<button data-i="${i}" ${it.disabled?'disabled':''} class="${it.danger?'danger':''}">${it.checked?'✓ ':''}${esc(it.label)}</button>`).join('');
+  document.body.appendChild(m);
+  const r=m.getBoundingClientRect();
+  m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px'; m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';
+  m.addEventListener('click',e=>{ const b=e.target.closest('button[data-i]'); if(!b) return; const it=items[+b.dataset.i]; closeMenu(); if(it.act) it.act(); });
+  MENU=m; setTimeout(()=>document.addEventListener('mousedown',outsideMenu),0);
+}
+function outsideMenu(e){ if(MENU&&!MENU.contains(e.target)) closeMenu(); }
+function closeMenu(){ if(MENU){ MENU.remove(); MENU=null; document.removeEventListener('mousedown',outsideMenu); } }
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+function colList(key){
+  let list=key==='main'?D.main:key==='maybe'?S.board.maybe.filter(v=>!D.removed.has(v)):(S.board.local[key]||[]);
+  const sort=S.ui.sorts[key]||'default';
+  if(sort!=='default'){
+    list=[...list]; const V=id=>S.videos[id]||{};
+    if(sort==='title') list.sort((a,b)=>(V(a).title||'').localeCompare(V(b).title||''));
+    else if(sort==='channel') list.sort((a,b)=>(V(a).ch||'').localeCompare(V(b).ch||'')||(V(a).title||'').localeCompare(V(b).title||''));
+    else if(sort==='added') list.sort((a,b)=>String(V(b).added||'').localeCompare(String(V(a).added||'')));
+  }
+  const f=S.ui.filters;
+  if(QUERY||f.dup||f.dead||f.multi) list=list.filter(v=>{
+    const x=S.videos[v]||{};
+    if(QUERY&&!((x.title||'')+' '+(x.ch||'')+' '+(x.note||'')).toLowerCase().includes(QUERY)) return false;
+    if(f.dup&&!(D.dup.unres.get(v)?.size)) return false;
+    if(f.dead&&!x.dead) return false;
+    if(f.multi&&!((D.memb[v]||[]).length>=2)) return false;
+    return true;
+  });
+  return list;
+}
+function cardHTML(v,key){
+  const x=Object.assign({id:v},S.videos[v]||{});
+  const others=(D.memb[v]||[]).filter(c=>c!==key);
+  const dots=S.ui.dots&&others.length?`<span class="dots">${others.map(c=>{ const col=colById(c); return `<i style="background:${esc(col.color)}" title="Also in ${esc(col.title)}"></i>`; }).join('')}</span>`:'';
+  const dupN=D.dup.unres.get(v)?.size||0;
+  const dup=dupN?`<button class="dupbtn" data-act="dup" title="Possible duplicate${dupN>1?` (${dupN})`:''} — click to decide">⚠</button>`:'';
+  const dead=x.dead?`<div class="deadlbl">${DEAD_TXT[x.dead.reason]||'Unavailable'} · found ${esc(fmtDay(x.dead.since))}</div>`:'';
+  const note=x.note?`<div class="note">${esc(x.note)}</div>`:'';
+  const isCol=key!=='main'&&key!=='maybe';
+  const pend=isCol&&!(D.rset[key]&&D.rset[key].has(v))&&!cantAdd(v);
+  const sel=SEL.col===key&&SEL.ids.has(v)?' sel':'';
+  const meta=[x.ch,x.dur!=null?fmtDur(x.dur):''].filter(Boolean).map(esc).join(' · ');
+  const thumb=S.ui.view==='compact'?'':`<div class="thumb">${thumbHTML(x)}</div>`;
+  return `<div class="card${sel}${x.dead?' dead':''}${pend?' pending':''}" draggable="true" data-v="${esc(v)}" data-c="${esc(key)}"${pend?' title="Not on YouTube yet — goes up on the next Sync"':''}>${thumb}<div class="cbody"><div class="title">${esc(vTitle(v))}</div><div class="sub"><span class="meta">${meta}</span>${dots}${dup}</div>${dead}${note}</div><a class="play" href="${esc(ytUrl(v))}" target="_blank" rel="noopener" draggable="false" title="Open on YouTube">▶</a></div>`;
+}
+function emptyText(key,full){
+  if(key==='main'){ if(!S.lastScan) return MODE?'Nothing here yet. Press <b>Scan</b> to load your songs.':'Choose demo mode or your YouTube to start.'; return full?'No matches.':'All sorted!'; }
+  if(key==='maybe') return full?'No matches.':'Undecided songs (press 0)';
+  return full?'No matches.':'Drag songs here';
+}
+function columnHTML(key,idx){
+  const isMain=key==='main', isMaybe=key==='maybe';
+  const c=(isMain||isMaybe)?null:colById(key);
+  const color=isMain?'var(--main)':isMaybe?'var(--maybe)':c.color;
+  const title=colTitle(key);
+  const full=isMain?D.main.length:isMaybe?S.board.maybe.filter(v=>!D.removed.has(v)).length:(S.board.local[key]||[]).length;
+  const list=colList(key); LISTS[key]=list;
+  const collapsed=isMaybe?S.ui.maybeCollapsed:(c?c.collapsed:false);
+  const kb=isMaybe?'0':(!isMain&&idx<9?String(idx+1):'');
+  const isNew=c&&!S.plIds[c.id];
+  const countTxt=list.length!==full?`${list.length.toLocaleString()} / ${full.toLocaleString()}`:full.toLocaleString();
+  const kbd=kb?`<span class="kbd" title="Press ${kb} to send selected songs here">${kb}</span>`:'';
+  if(collapsed&&!isMain) return `<section class="col collapsed" data-col="${esc(key)}" style="--c:${color}"><button class="colhead vert" data-act="expand" title="Expand ${esc(title)}">${kbd}<span class="vt">${esc(title)}</span><span class="count">${full}</span><span class="hlcount"></span></button></section>`;
+  const head=isMain
+    ?`<div class="colhead"><span class="ctitle">Main</span><span class="count">${countTxt}</span><span class="hlcount"></span><span class="grow"></span><button class="mini" data-act="paste" title="Paste YouTube links into Main">+ Paste links</button><button class="mini" data-act="colmenu" title="Column options">⋯</button></div><div class="progress"><div style="width:${D.total?Math.round(D.sorted/D.total*100):0}%"></div><span>${D.sorted.toLocaleString()} / ${D.total.toLocaleString()} sorted · ${D.main.length.toLocaleString()} left</span></div>`
+    :`<div class="colhead">${kbd}${c?`<input type="color" class="swatch" value="${esc(c.color)}" data-act="color" title="Column colour">`:''}<span class="ctitle" title="${esc(title)}">${esc(title)}</span>${isNew?'<span class="tag" title="Created on YouTube at the next Sync">NEW</span>':''}<span class="count">${countTxt}</span><span class="hlcount"></span><span class="grow"></span><button class="mini" data-act="collapse" title="Collapse">«</button><button class="mini" data-act="colmenu" title="Column options">⋯</button></div>`;
+  const cards=list.map(v=>cardHTML(v,key)).join('')||`<div class="empty">${emptyText(key,full)}</div>`;
+  return `<section class="col${isMain?' main':''}" data-col="${esc(key)}" style="--c:${color}">${head}<div class="colbody">${cards}</div></section>`;
+}
+function renderBoard(){
+  const board=$('#board');
+  const scroll={}; $$('.colbody',board).forEach(b=>scroll[b.parentElement.dataset.col]=b.scrollTop);
+  const sl=board.scrollLeft;
+  HOVER_EL=null; board.classList.remove('dimming');
+  LISTS={};
+  const parts=[columnHTML('main'),columnHTML('maybe')];
+  S.board.cols.forEach((c,i)=>parts.push(columnHTML(c.id,i)));
+  board.innerHTML=parts.join('');
+  $$('.colbody',board).forEach(b=>{ const k=b.parentElement.dataset.col; if(scroll[k]!=null) b.scrollTop=scroll[k]; });
+  board.scrollLeft=sl;
+}
+function renderTop(){
+  $('#modeTag').textContent=MODE==='demo'?'DEMO':'';
+  let dupSongs=0; for(const [,s] of D.dup.unres) if(s.size) dupSongs++;
+  $('#cDup').textContent=dupSongs;
+  $('#cDead').textContent=D.live.filter(v=>S.videos[v]?.dead).length;
+  $('#cMulti').textContent=D.live.filter(v=>(D.memb[v]||[]).length>=2).length;
+  $$('.chip').forEach(c=>c.classList.toggle('on',!!S.ui.filters[c.dataset.f]));
+  $$('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.view===S.ui.view));
+  $('#tDots').checked=S.ui.dots; $('#tHover').checked=S.ui.hover;
+  document.body.classList.toggle('dark',!!S.ui.dark); document.body.dataset.view=S.ui.view;
+  let acct='';
+  if(!MODE) acct='<button id="bChoose" class="primary">Get started…</button>';
+  else if(MODE==='demo') acct='Demo mode · fake YouTube';
+  else if(signedIn()) acct=`Signed in${S.channel?' as <b>'+esc(S.channel)+'</b>':''}`;
+  else acct='<button id="bSignIn" class="primary">Sign in with Google</button>';
+  $('#acct').innerHTML=acct;
+  if(MODE){ const q=quotaInfo(); $('#quota').textContent=`Allowance today: ${q.used.toLocaleString()} / ${q.limit.toLocaleString()} units · resets ${q.reset}`; } else $('#quota').textContent='';
+  $('#lastScan').textContent=S.lastScan?`Last scan ${fmtStamp(S.lastScan)}`:(MODE?'Not scanned yet':'');
+  const n=D.ops.length;
+  $('#bWaiting').textContent=n?`${plural(n,'change')} waiting`:'Up to date';
+  $('#bWaiting').classList.toggle('has',n>0);
+  $('#bDiffs').hidden=!S.diffs.length; $('#bDiffs').textContent=`${plural(S.diffs.length,'difference')} to decide`;
+  $('#bUndo').disabled=!UNDO.length||SYNCING;
+  $('#bScan').disabled=$('#bSync').disabled=BUSY||SYNCING;
+}
+function render(){ derive(); renderTop(); renderBoard(); }
+
+/* ---------- selection & keyboard ---------- */
+const cardEl=(c,v)=>$(`#board .card[data-c="${CSS.escape(c)}"][data-v="${CSS.escape(v)}"]`);
+function updateSelClasses(){ $$('#board .card.sel').forEach(el=>el.classList.remove('sel')); if(!SEL.col) return; for(const v of SEL.ids){ const el=cardEl(SEL.col,v); if(el) el.classList.add('sel'); } }
+function clearSel(){ SEL={col:null,ids:new Set(),anchor:null}; updateSelClasses(); }
+function scrollSel(){ const el=$('#board .card.sel'); if(el) el.scrollIntoView({block:'nearest',inline:'nearest'}); }
+function onCardClick(e,card){
+  const v=card.dataset.v, c=card.dataset.c;
+  if(e.ctrlKey||e.metaKey){ if(SEL.col!==c) SEL={col:c,ids:new Set(),anchor:null}; if(SEL.ids.has(v)) SEL.ids.delete(v); else SEL.ids.add(v); SEL.anchor=v; }
+  else if(e.shiftKey&&SEL.col===c&&SEL.anchor){ const list=LISTS[c]||[]; const a=list.indexOf(SEL.anchor), b=list.indexOf(v); if(a>=0&&b>=0){ const [x,y]=a<b?[a,b]:[b,a]; SEL.ids=new Set(list.slice(x,y+1)); } }
+  else SEL={col:c,ids:new Set([v]),anchor:v};
+  updateSelClasses();
+}
+function stepSel(dir){
+  if(!SEL.col||!SEL.ids.size){ const first=(LISTS.main||[])[0]; if(first){ SEL={col:'main',ids:new Set([first]),anchor:first}; updateSelClasses(); scrollSel(); } return; }
+  const list=LISTS[SEL.col]||[]; const idxs=[...SEL.ids].map(v=>list.indexOf(v)).filter(i=>i>=0); if(!idxs.length) return;
+  const i=dir>0?Math.max(...idxs)+1:Math.min(...idxs)-1; if(i<0||i>=list.length) return;
+  SEL={col:SEL.col,ids:new Set([list[i]]),anchor:list[i]}; updateSelClasses(); scrollSel();
+}
+function nextInMain(){
+  const L=LISTS.main||[]; const v=NEXT_MAIN&&L.includes(NEXT_MAIN)?NEXT_MAIN:L[0]; NEXT_MAIN=null;
+  if(!v) return toast('Main is empty');
+  SEL={col:'main',ids:new Set([v]),anchor:v}; updateSelClasses(); scrollSel();
+}
+function keyMove(to,copy){
+  if(SYNCING) return;
+  if(!SEL.col||!SEL.ids.size) return toast('Select a song first — click it, or press Space');
+  const from=SEL.col, ids=[...SEL.ids];
+  if(to===from) return;
+  const list=LISTS[from]||[];
+  const lastIdx=Math.max(...ids.map(v=>list.indexOf(v)));
+  let next=null;
+  for(let i=lastIdx+1;i<list.length;i++) if(!SEL.ids.has(list[i])){ next=list[i]; break; }
+  if(!next) for(let i=lastIdx-1;i>=0;i--) if(!SEL.ids.has(list[i])){ next=list[i]; break; }
+  if(to==='main'||to==='maybe') copy=false;
+  applyMove(ids,from,to,copy);
+  if(copy&&from==='main'){ SEL={col:to,ids:new Set(ids),anchor:ids[0]}; NEXT_MAIN=next; }
+  else if(!copy) SEL={col:from,ids:new Set(next?[next]:[]),anchor:next};
+  render(); scrollSel();
+  toast(`${copy?'Copied':'Moved'} ${ids.length>1?plural(ids.length,'song')+' ':''}to ${colTitle(to)}${copy&&from==='main'?' — press another number to add more, Space for next song':''}`,'',1400);
+}
+
+/* ---------- hover highlighting ---------- */
+function hoverOn(card){
+  if(!S.ui.hover) return;
+  const v=card.dataset.v, key=card.dataset.c;
+  const partners=new Set([...(D.dup.unres.get(v)||[]),...(D.dup.linked.get(v)||[])]);
+  const copies=(D.memb[v]||[]).filter(c=>c!==key);
+  if(!partners.size&&!copies.length) return;
+  const board=$('#board'); board.classList.add('dimming'); card.classList.add('hl-self');
+  for(const el of board.querySelectorAll('.card')){ if(el===card) continue; const x=el.dataset.v; if(x===v) el.classList.add('hl-copy'); else if(partners.has(x)) el.classList.add('hl-dup'); }
+  for(const col of board.querySelectorAll('.col')){
+    const badge=col.querySelector('.hlcount'); if(!badge) continue; const k=col.dataset.col; let nc=0, nd=0;
+    if(col.classList.contains('collapsed')){ const L=k==='maybe'?S.board.maybe:(S.board.local[k]||[]); for(const x of L){ if(x===v&&k!==key) nc++; else if(partners.has(x)) nd++; } }
+    else{ const r=col.querySelector('.colbody').getBoundingClientRect(); for(const el of col.querySelectorAll('.card.hl-copy,.card.hl-dup')){ const er=el.getBoundingClientRect(); if(er.bottom<r.top+4||er.top>r.bottom-4){ if(el.classList.contains('hl-dup')) nd++; else nc++; } } }
+    if(nc||nd){ badge.textContent=(nc&&nd?`${nc} + ${nd}`:String(nc||nd))+' ↕'; badge.classList.toggle('dup',!nc&&nd>0); badge.title=[nc?plural(nc,'copy','copies')+' out of view':'',nd?plural(nd,'possible duplicate')+' out of view':''].filter(Boolean).join(', '); }
+  }
+}
+function hoverOff(){
+  const board=$('#board');
+  if(board.classList.contains('dimming')){ board.classList.remove('dimming'); $$('.hl-self,.hl-copy,.hl-dup',board).forEach(el=>el.classList.remove('hl-self','hl-copy','hl-dup')); $$('.hlcount',board).forEach(b=>{ b.textContent=''; b.classList.remove('dup'); }); }
+  HOVER_EL=null;
+}
+
+/* ---------- menus for cards and columns ---------- */
+function cardMenu(v,key,x,y){
+  const n=SEL.ids.size, isCol=key!=='main'&&key!=='maybe', ids=()=>[...SEL.ids], items=[];
+  items.push({label:'Open on YouTube',act:()=>openYT(v)},{label:'Edit note…',act:()=>editNote(v)});
+  if(D.dup.unres.get(v)?.size) items.push({label:'Decide possible duplicate…',act:()=>resolveDupFor(v)});
+  items.push({label:'Mark as duplicate of…',act:()=>pickDuplicate(v)},{sep:true});
+  S.board.cols.forEach(c=>{ if(c.id!==key) items.push({label:`Move ${n>1?n+' songs ':''}to ${c.title}`,act:()=>{ applyMove(ids(),key,c.id,false); render(); }}); });
+  if(key!=='maybe') items.push({label:'Send to Maybe',act:()=>{ applyMove(ids(),key,'maybe',false); render(); }});
+  if(isCol||key==='maybe') items.push({label:'Take out of this column',act:()=>{ applyMove(ids(),key,'main',false); render(); }});
+  openMenu(x,y,items);
+}
+function colMenu(key,x,y){
+  const cur=S.ui.sorts[key]||'default';
+  const so=(k,l)=>({label:'Sort: '+l,checked:cur===k,act:()=>{ S.ui.sorts[key]=k; save(); render(); }});
+  const items=[so('default',key==='main'?'Playlist order':'Default order'),so('title','Title A–Z'),so('channel','Channel'),so('added','Newest added')];
+  if(key!=='main'&&key!=='maybe'){ const i=S.board.cols.findIndex(c=>c.id===key);
+    items.push({sep:true},{label:'Move column left',disabled:i===0,act:()=>moveCol(i,-1)},{label:'Move column right',disabled:i===S.board.cols.length-1,act:()=>moveCol(i,1)},{label:'Collapse',act:()=>setCollapsed(key,true)},{sep:true},{label:'Remove from board…',danger:true,act:()=>removeColumn(key)}); }
+  if(key==='maybe') items.push({sep:true},{label:'Collapse',act:()=>setCollapsed(key,true)});
+  openMenu(x,y,items);
+}
+
+/* ---------- event wiring ---------- */
+function bindBoard(){
+  const board=$('#board');
+  board.addEventListener('click',e=>{
+    if(e.target.closest('a.play')) return;
+    const act=e.target.closest('[data-act]'), card=e.target.closest('.card'), col=e.target.closest('.col');
+    if(act){
+      const a=act.dataset.act, key=col?col.dataset.col:null;
+      if(a==='dup'&&card) return void resolveDupFor(card.dataset.v);
+      if(a==='paste') return void openPaste();
+      if(a==='collapse') return setCollapsed(key,true);
+      if(a==='expand') return setCollapsed(key,false);
+      if(a==='colmenu'){ const r=act.getBoundingClientRect(); return colMenu(key,r.left,r.bottom+4); }
+      if(a==='color') return;
+    }
+    if(card) return onCardClick(e,card);
+    if(!e.target.closest('.colhead')) clearSel();
+  });
+  board.addEventListener('input',e=>{ if(e.target.dataset.act==='color'){ const colEl=e.target.closest('.col'); const c=colById(colEl.dataset.col); if(c){ c.color=e.target.value; colEl.style.setProperty('--c',c.color); save(); } } });
+  board.addEventListener('change',e=>{ if(e.target.dataset.act==='color') render(); });
+  board.addEventListener('dblclick',e=>{ const card=e.target.closest('.card'); if(card&&!e.target.closest('a,button')) openYT(card.dataset.v); });
+  board.addEventListener('contextmenu',e=>{
+    const card=e.target.closest('.card'); if(!card) return; e.preventDefault();
+    if(!(SEL.col===card.dataset.c&&SEL.ids.has(card.dataset.v))){ SEL={col:card.dataset.c,ids:new Set([card.dataset.v]),anchor:card.dataset.v}; updateSelClasses(); }
+    cardMenu(card.dataset.v,card.dataset.c,e.clientX,e.clientY);
+  });
+  board.addEventListener('dragstart',e=>{
+    const card=e.target.closest('.card'); if(!card||SYNCING){ if(SYNCING) e.preventDefault(); return; }
+    const v=card.dataset.v, c=card.dataset.c;
+    if(!(SEL.col===c&&SEL.ids.has(v))){ SEL={col:c,ids:new Set([v]),anchor:v}; updateSelClasses(); }
+    DRAG={from:c,ids:[...SEL.ids]};
+    e.dataTransfer.effectAllowed='copyMove';
+    e.dataTransfer.setData('text/plain',DRAG.ids.map(ytUrl).join('\n'));
+    hoverOff();
+  });
+  board.addEventListener('dragend',()=>{ DRAG=null; $$('.col.drop').forEach(x=>x.classList.remove('drop')); });
+  board.addEventListener('dragover',e=>{
+    if(!DRAG) return; const col=e.target.closest('.col'); if(!col) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect=(e.ctrlKey||e.metaKey)&&!['main','maybe'].includes(col.dataset.col)?'copy':'move';
+    if(!col.classList.contains('drop')){ $$('.col.drop').forEach(x=>x.classList.remove('drop')); col.classList.add('drop'); }
+  });
+  board.addEventListener('dragleave',e=>{ const col=e.target.closest('.col'); if(col&&!col.contains(e.relatedTarget)) col.classList.remove('drop'); });
+  board.addEventListener('drop',e=>{
+    if(!DRAG) return; const col=e.target.closest('.col'); if(!col) return;
+    e.preventDefault(); col.classList.remove('drop');
+    const to=col.dataset.col, {from,ids}=DRAG; DRAG=null;
+    if(to===from) return;
+    const copy=(e.ctrlKey||e.metaKey)&&to!=='main'&&to!=='maybe';
+    applyMove(ids,from,to,copy);
+    if(!(copy&&from!=='main')) SEL={col:to,ids:new Set(ids),anchor:ids[0]};
+    render();
+  });
+  board.addEventListener('mouseover',e=>{ if(DRAG) return; const card=e.target.closest('.card'); if(card===HOVER_EL) return; hoverOff(); if(card){ HOVER_EL=card; hoverOn(card); } });
+  board.addEventListener('mouseleave',hoverOff);
+}
+function bindTop(){
+  $('#q').addEventListener('input',debounce(e=>{ QUERY=e.target.value.trim().toLowerCase(); derive(); renderBoard(); },120));
+  $$('.chip').forEach(c=>c.onclick=()=>{ S.ui.filters[c.dataset.f]=!S.ui.filters[c.dataset.f]; save(); render(); });
+  $$('#viewSeg button').forEach(b=>b.onclick=()=>{ S.ui.view=b.dataset.view; save(); render(); });
+  $('#tDots').onchange=e=>{ S.ui.dots=e.target.checked; save(); render(); };
+  $('#tHover').onchange=e=>{ S.ui.hover=e.target.checked; save(); render(); };
+  $('#bDark').onclick=()=>{ S.ui.dark=!S.ui.dark; save(); render(); };
+  $('#bUndo').onclick=undo;
+  $('#bWaiting').onclick=openReview;
+  $('#bDiffs').onclick=()=>openDiffs();
+  $('#bAddCol').onclick=openAddColumn;
+  $('#bScan').onclick=doScan;
+  $('#bSync').onclick=openReview;
+  $('#bMenu').onclick=e=>openMainMenu(e.currentTarget);
+  $('#acct').addEventListener('click',e=>{ if(e.target.id==='bSignIn') signIn(); if(e.target.id==='bChoose') welcome(); });
+  $('#restoreFile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) restoreBackup(f); };
+}
+document.addEventListener('keydown',e=>{
+  if(modalOpen()){ if(e.key==='Escape') closeTopModal(); return; }
+  if(MENU){ if(e.key==='Escape') closeMenu(); return; }
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable){ if(e.key==='Escape') e.target.blur(); return; }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
+  if(e.key==='/'){ e.preventDefault(); $('#q').focus(); return; }
+  const m=/^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  if(m&&!e.altKey){
+    e.preventDefault(); const n=+m[1], copy=e.ctrlKey||e.shiftKey||e.metaKey;
+    if(n===0) keyMove('maybe',false); else{ const c=S.board.cols[n-1]; if(c) keyMove(c.id,copy); else toast(`There’s no column ${n}`); }
+    return;
+  }
+  if(e.key==='Escape'){ clearSel(); return; }
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); stepSel(e.key==='ArrowDown'?1:-1); return; }
+  if(e.key===' '){ e.preventDefault(); nextInMain(); return; }
+  if(e.key==='Delete'||e.key==='Backspace'){ if(SEL.col&&SEL.col!=='main'&&SEL.ids.size){ e.preventDefault(); keyMove('main',false); } return; }
+  if(e.key.toLowerCase()==='n'&&SEL.ids.size===1){ e.preventDefault(); editNote([...SEL.ids][0]); return; }
+  if(e.key==='Enter'&&SEL.ids.size===1){ openYT([...SEL.ids][0]); return; }
+});
+window.addEventListener('beforeunload',e=>{ if(SYNCING){ e.preventDefault(); e.returnValue=''; } });
+setInterval(()=>{ if(!BUSY&&!SYNCING&&D.ops) renderTop(); },60000);
+
+/* ---------- start ---------- */
+restoreToken();
+bindTop(); bindBoard();
+render();
+if(MODE==='live'&&S.settings.clientId) loadGIS().catch(()=>{});
+if(!MODE) welcome();
+</script>
+</body>
+</html>
